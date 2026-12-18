@@ -65,12 +65,14 @@ hospital-management/
           hospital.schema.ts      # Zod input schemas + inferred types
         branches/               # same 4 files, nested under /hospitals/:hospitalId
         departments/
+        roles/                  # permission catalogue, default role templates, role service
         auth/               # add when needed
         doctors/
         patients/
         appointments/
     prisma/
       schema.prisma
+      seed.ts               # npm run db:seed: permissions + default roles
       migrations/
     prisma.config.ts        # Prisma CLI config (schema path, DATABASE_URL)
     docker-compose.yml      # local PostgreSQL 17 on port 5433

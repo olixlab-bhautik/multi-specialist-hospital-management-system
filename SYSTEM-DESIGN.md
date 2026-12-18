@@ -65,8 +65,14 @@ Shared
 
 ### Role rules
 - Permissions are a fixed list checked by code; hospitals cannot invent permissions.
-- A new hospital receives a copy of default roles (hospital_admin, doctor, nurse, receptionist,
-  accountant) from seed code; it may then edit, add or deactivate roles.
+- Permission catalogue (`src/modules/roles/role.defaults.ts`): hospital:read/write, branches:read/write,
+  departments:read/write, roles:read/write, staff:read/write, doctors:read/write, audit:read.
+- A new hospital receives a copy of default roles in the same transaction as the hospital insert;
+  it may then edit, add or deactivate roles. `npm run db:seed` backfills missing roles.
+  - hospital_admin (system): every permission.
+  - doctor, nurse: branches, departments, doctors (read).
+  - receptionist: branches, departments, doctors, staff (read).
+  - accountant: hospital, branches, departments (read).
 - `is_system` roles (hospital_admin) cannot be deleted or lose permissions.
 - The last active hospital admin cannot be removed (409).
 

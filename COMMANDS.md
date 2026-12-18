@@ -22,6 +22,7 @@ npm ci                      # install exact versions from package-lock.json
 npm run db:up               # start PostgreSQL
 npm run db:deploy           # create all tables from migrations
 npm run db:generate         # generate the typed Prisma Client into src/generated/
+npm run db:seed             # permissions + default roles for every hospital (safe to re-run)
 ```
 
 ## Database (PostgreSQL 17 in Docker, port 5433)
@@ -36,6 +37,7 @@ npm run db:generate         # generate the typed Prisma Client into src/generate
 | Create + apply migration after editing `schema.prisma` | `npm run db:migrate -- --name <what_changed>` |
 | Create migration without applying (to hand-edit SQL) | `npm run db:migrate -- --create-only --name <what_changed>` |
 | Apply pending migrations (no new ones; deploy-style) | `npm run db:deploy` |
+| Seed permissions + default roles (idempotent) | `npm run db:seed` |
 | Regenerate Prisma Client (after `schema.prisma` changes or fresh clone) | `npm run db:generate` |
 | Validate `schema.prisma` | `npx prisma validate` |
 | Format `schema.prisma` | `npx prisma format` |
