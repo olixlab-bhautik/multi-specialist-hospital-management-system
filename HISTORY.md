@@ -11,7 +11,7 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 | Local PostgreSQL 17 (Docker, port 5433)                    | ✅     | backend/docker-compose.yml                                  |
 | Prisma CLI + config + schema                               | ✅     | backend/prisma.config.ts, backend/prisma/schema.prisma      |
 | Initial migration (14 tables)                              | ✅     | backend/prisma/migrations/20261217123959_init               |
-| Seed: default permissions + roles                          | ⬜     | Will run with tsx                                           |
+| Seed: default permissions + roles | ✅ | `npm run db:seed` (idempotent); new hospitals get default roles automatically |
 | Express app skeleton + `/health`                           | ✅     | `npm run dev` → http://localhost:4100/health                |
 | Prisma Client + PostgreSQL driver adapter                  | ✅     | `src/lib/prisma.ts`; regenerate with `npm run db:generate`  |
 | Error classes + JSON error handler                         | ✅     | 400 bad JSON, 404, 409, 422, 500; unknown routes → JSON 404 |
@@ -49,7 +49,7 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 | Layer                                                                                                                           | Status | Notes                                                        |
 | ------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------ |
 | Tables: `users`, `memberships`, `roles`, `permissions`, `role_permissions`, `membership_roles`, `refresh_sessions`, `employees` | ✅     | custom roles per hospital; CHECK: department requires branch |
-| Seed default permissions + roles                                                                                                | ⬜     |                                                              |
+| Seed default permissions + roles | ✅ | 13 permissions in code; 5 default roles copied per hospital in a transaction; 8 tests |
 | Auth (login, refresh, logout, me)                                                                                               | ⬜     | JWT + Argon2id libraries not chosen yet                      |
 | RBAC middleware                                                                                                                 | ⬜     |                                                              |
 | Controller + routes: `/staff`, `/roles`, `/permissions`                                                                         | ⬜     |                                                              |
@@ -105,3 +105,5 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 - Branch CRUD done. `npm test`: 43/43 passing (21 hospital, 22 branch).
 - Pushed to GitHub per BRANCH.md: PR #1 (hospital), PR #2 (branch, stacked on #1).
 - Department CRUD done on `feat/department-crud`. `npm test`: 70/70 passing (+27 department).
+- RBAC seed on `feat/rbac-seed-roles`: permission catalogue + default roles; POST /hospitals creates
+  roles in the same transaction; dev DB backfilled (CCH, GVH). `npm test`: 78/78 passing.
