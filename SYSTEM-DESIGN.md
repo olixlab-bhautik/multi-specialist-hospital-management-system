@@ -106,7 +106,9 @@ Shared
 - Department endpoints: GET `/departments?branchId=&active=&search=`; POST `/departments` (body has branchId);
   GET/PATCH/DELETE `/departments/{id}`. `branchId` cannot change after creation (create a new department instead).
 - Staff endpoints: GET/POST `/staff`; GET/PATCH `/staff/{id}`; PUT `/staff/{id}/roles`.
-- Role endpoints: GET/POST `/roles`; GET/PATCH/DELETE `/roles/{id}`; PUT `/roles/{id}/permissions`; GET `/permissions`.
+- Role endpoints: GET/POST `/roles`; GET/PATCH/DELETE `/roles/{id}`; PUT `/roles/{id}/permissions` (replaces the set).
+  Role `key` is immutable; responses list permission keys and `memberCount`.
+- Permission catalogue: GET `/api/v1/permissions` (global, not hospital-scoped).
 - Doctor endpoints: GET/POST `/doctors`; GET/PATCH/DELETE `/doctors/{id}`; PUT `/doctors/{id}/departments`.
 - DELETE on master records deactivates (active = false); it never removes rows.
 - Auth endpoints: POST `/auth/login`, `/auth/refresh`, `/auth/logout`; GET `/auth/me`.
