@@ -1,0 +1,123 @@
+# Commands Cheat Sheet
+
+Run every command from `backend/` unless noted.
+
+```bash
+cd backend
+```
+
+## Requirements
+
+| Tool | Check |
+|---|---|
+| Node.js 24 | `node -v` |
+| npm 11 | `npm -v` |
+| Docker + Compose | `docker compose version` |
+
+## First-time setup
+
+```bash
+cp .env.example .env        # then set POSTGRES_PASSWORD and the same password in DATABASE_URL
+npm ci                      # install exact versions from package-lock.json
+npm run db:up               # start PostgreSQL
+npm run db:deploy           # create all tables from migrations
+npm run db:generate         # generate the typed Prisma Client into src/generated/
+```
+
+## Database (PostgreSQL 17 in Docker, port 5433)
+
+| What | Command |
+|---|---|
+| Start DB (waits until healthy) | `npm run db:up` |
+| Stop DB (data is kept) | `npm run db:down` |
+| Is the container running? | `docker compose ps` |
+| DB container logs | `docker compose logs -f db` |
+| Migration status | `npm run db:status` |
+| Create + apply migration after editing `schema.prisma` | `npm run db:migrate -- --name <what_changed>` |
+| Create migration without applying (to hand-edit SQL) | `npm run db:migrate -- --create-only --name <what_changed>` |
+| Apply pending migrations (no new ones; deploy-style) | `npm run db:deploy` |
+| Regenerate Prisma Client (after `schema.prisma` changes or fresh clone) | `npm run db:generate` |
+| Validate `schema.prisma` | `npx prisma validate` |
+| Format `schema.prisma` | `npx prisma format` |
+| Browse tables in a web UI | `npx prisma studio` |
+
+### SQL shell (psql inside the container)
+
+```bash
+docker exec -it hospital-db-1 psql -U hospital -d hospital_dev
+```
+
+Useful psql commands:
+
+| What | Command |
+|---|---|
+| List tables | `\dt` |
+| Describe a table | `\d departments` |
+| Quit | `\q` |
+
+One-off query without opening the shell:
+
+```bash
+docker exec hospital-db-1 psql -U hospital -d hospital_dev -c 'select * from hospitals;'
+```
+
+### ⚠️ Destructive: wipe everything and start fresh
+
+```bash
+docker compose down -v      # -v deletes the data volume: ALL rows are lost
+npm run db:up
+npm run db:deploy
+```
+
+## Backend API (Express, port 4100)
+
+| What | Command |
+|---|---|
+| Dev server (auto-restart on save) | `npm run dev` |
+| Type check | `npm run typecheck` |
+| Production build → `dist/` | `npm run build` |
+| Run all tests once (uses `hospital_test` DB) | `npm test` |
+| Tests in watch mode | `npm run test:watch` |
+| Run one test file | `npx vitest run tests/branches.test.ts` |
+| Run production build | `npm start` |
+| Stop dev server | `Ctrl + C` |
+
+## Status checks
+
+```bash
+curl http://localhost:4100/health          # API → {"status":"ok"}
+npm run db:status                          # DB migrations up to date?
+docker compose ps                          # DB container healthy?
+ss -ltn | grep -E ':4100|:5433'            # are the ports listening?
+```
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `EADDRINUSE ... 4100` | Port busy: find it with `ss -ltnp \| grep :4100`, or change `PORT` in `.env` |
+| `Can't reach database server at localhost:5433` | DB not running: `npm run db:up` |
+| `Environment variable not found: DATABASE_URL` | Missing `backend/.env`: copy from `.env.example` |
+| Prisma says "update available" (8.0 RC) | Ignore; project is pinned to Prisma 7.10.1 |
+
+## API quick test (hospitals + branches)
+
+```bash
+B=http://localhost:4100/api/v1/hospitals
+curl -s -X POST $B -H 'content-type: application/json' \
+  -d '{"name":"City Care Hospital","code":"CCH","timezone":"Asia/Kolkata"}'
+curl -s "$B?page=1&pageSize=10&search=city&active=true"
+curl -s $B/1
+curl -s -X PATCH $B/1 -H 'content-type: application/json' -d '{"phone":"+91-20-5550100"}'
+curl -s -X DELETE $B/1                                                          # deactivates
+curl -s -X PATCH $B/1 -H 'content-type: application/json' -d '{"active":true}'  # reactivates
+```
+
+```bash
+H=http://localhost:4100/api/v1/hospitals/1/branches
+curl -s -X POST $H -H 'content-type: application/json' -d '{"name":"Main Campus","code":"MAIN"}'
+curl -s "$H?search=main&active=true"
+curl -s $H/1
+curl -s -X PATCH $H/1 -H 'content-type: application/json' -d '{"address":"1 Synthetic Road"}'
+curl -s -X DELETE $H/1        # 409 while the branch has active departments
+```
