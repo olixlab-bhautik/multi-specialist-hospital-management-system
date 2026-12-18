@@ -1,0 +1,105 @@
+# Build History — Panel-wise Progress
+
+Status legend: ✅ done · 🟡 in progress · ⬜ not started
+
+## Project setup
+
+| Item                                                       | Status | Notes                                                       |
+| ---------------------------------------------------------- | ------ | ----------------------------------------------------------- |
+| Stack docs (Node 24, Express 5, TS, Prisma 7, Zod, Vitest) | ✅     | CLAUDE.md, ARCHITECTURE.md                                  |
+| Data model for panels 1–4                                  | ✅     | SYSTEM-DESIGN.md → Core data model                          |
+| Local PostgreSQL 17 (Docker, port 5433)                    | ✅     | backend/docker-compose.yml                                  |
+| Prisma CLI + config + schema                               | ✅     | backend/prisma.config.ts, backend/prisma/schema.prisma      |
+| Initial migration (14 tables)                              | ✅     | backend/prisma/migrations/20261217123959_init               |
+| Seed: default permissions + roles                          | ⬜     | Will run with tsx                                           |
+| Express app skeleton + `/health`                           | ✅     | `npm run dev` → http://localhost:4100/health                |
+| Prisma Client + PostgreSQL driver adapter                  | ✅     | `src/lib/prisma.ts`; regenerate with `npm run db:generate`  |
+| Error classes + JSON error handler                         | ✅     | 400 bad JSON, 404, 409, 422, 500; unknown routes → JSON 404 |
+| Test tooling (Vitest + Supertest, separate `hospital_test` DB) | ✅ | `npm test`; tables truncated before each test |
+| Lint / format (ESLint, Prettier) | ⬜ | ask first |
+
+---
+
+## Panel 1 — Hospital & Branch
+
+| Layer                                             | Status | Notes                                                             |
+| ------------------------------------------------- | ------ | ----------------------------------------------------------------- |
+| Tables: `hospitals`, `branches`                   | ✅     | unique (hospital_id, code)                                        |
+| Hospital: Zod schemas                             | ✅     | code uppercased, IANA timezone check, email lowercased            |
+| Hospital: service                                 | ✅     | unique code → 409, missing → 404, delete = deactivate             |
+| Hospital: controller + routes `/api/v1/hospitals` | ✅     | list (page, pageSize, search, active), get, create, patch, delete |
+| Hospital: tests | ✅ | 21 Vitest tests |
+| Branch: schemas / service / controller / routes | ✅ | `/api/v1/hospitals/:hospitalId/branches`; code unique per hospital; no branches in inactive hospital (409); cannot deactivate with active departments (409) |
+| Branch: tests | ✅ | 22 Vitest tests incl. cross-hospital isolation |
+| Frontend                                          | ⬜     | After backend panels                                              |
+
+## Panel 2 — Department
+
+| Layer                                | Status | Notes                                                            |
+| ------------------------------------ | ------ | ---------------------------------------------------------------- |
+| Table: `departments` (per branch)    | ✅     | unique (branch_id, name/code); composite FK to branch + hospital |
+| Zod schemas                          | ⬜     |                                                                  |
+| Service                              | ⬜     |                                                                  |
+| Controller + routes: `/departments`  | ⬜     |                                                                  |
+| Tests                                | ⬜     |                                                                  |
+| Frontend                             | ⬜     |                                                                  |
+
+## Panel 3 — Staff & Access
+
+| Layer                                                                                                                           | Status | Notes                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------ |
+| Tables: `users`, `memberships`, `roles`, `permissions`, `role_permissions`, `membership_roles`, `refresh_sessions`, `employees` | ✅     | custom roles per hospital; CHECK: department requires branch |
+| Seed default permissions + roles                                                                                                | ⬜     |                                                              |
+| Auth (login, refresh, logout, me)                                                                                               | ⬜     | JWT + Argon2id libraries not chosen yet                      |
+| RBAC middleware                                                                                                                 | ⬜     |                                                              |
+| Controller + routes: `/staff`, `/roles`, `/permissions`                                                                         | ⬜     |                                                              |
+| Tests                                                                                                                           | ⬜     |                                                              |
+| Frontend                                                                                                                        | ⬜     |                                                              |
+
+## Panel 4 — Doctor
+
+| Layer                                   | Status | Notes                                                 |
+| --------------------------------------- | ------ | ----------------------------------------------------- |
+| Tables: `doctors`, `doctor_departments` | ✅     | doctor = employee + profile; can work across branches |
+| Zod schemas                             | ⬜     |                                                       |
+| Service                                 | ⬜     |                                                       |
+| Controller + routes: `/doctors`         | ⬜     |                                                       |
+| Tests                                   | ⬜     |                                                       |
+| Frontend                                | ⬜     |                                                       |
+
+## Shared
+
+| Item                           | Status | Notes |
+| ------------------------------ | ------ | ----- |
+| Table: `audit_events`          | ✅     |       |
+| Audit write helper in services | ⬜     |       |
+
+---
+
+## Log
+
+### 2026-12-17
+
+- Switched project docs from Python/FastAPI to Node.js/Express/TypeScript.
+- Designed 14 starting tables for panels 1–4; departments belong to branches; roles are per hospital.
+- Created `backend/` with Docker PostgreSQL 17, Prisma 7.10.1 and the `init` migration.
+- Verified constraints by hand: cross-hospital branch FK, duplicate department name, and the
+  department-requires-branch CHECK all reject bad rows.
+- Installed express 5.3, zod 4.6, pg, @prisma/client + @prisma/adapter-pg 7.10.1,
+  typescript 7.0, tsx, @types/node 24, @types/express.
+- Added tsconfig (strict, nodenext), Zod-validated env config, `createApp()` and `/health`.
+- Port 4100 used because 4000 is taken by another local app.
+- Verified: typecheck clean, `npm run build` emits dist/, `GET /health` → 200 `{"status":"ok"}`.
+- Architecture: dropped repository layer → routes / controller / service / schema; CRUD in FK order.
+- Hospital CRUD done (`/api/v1/hospitals`), plus shared Prisma client, error classes, error handler.
+- Verified with curl: create, duplicate 409, invalid 422, bad JSON 400, list/search/filter, get,
+  missing 404, update, code conflict 409, empty update 422, deactivate, reactivate, unknown route 404.
+- Two synthetic hospitals (CCH, GVH) left in the dev DB for branch work.
+
+### 2026-12-18
+
+- Installed vitest 5.1, supertest 7.3, @types/supertest (vite 8 pulled in as vitest peer).
+- Test DB `hospital_test` (TEST_DATABASE_URL); vitest refuses to run if it equals DATABASE_URL.
+- Split tsconfig: `tsconfig.json` type-checks src + tests, `tsconfig.build.json` compiles src → dist.
+- Hospital-scoped resources nest under `/hospitals/:hospitalId/...` (SYSTEM-DESIGN.md updated).
+- Branch CRUD done. `npm test`: 43/43 passing (21 hospital, 22 branch).
