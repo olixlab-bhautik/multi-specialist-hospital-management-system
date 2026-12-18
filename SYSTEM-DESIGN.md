@@ -98,7 +98,7 @@ Shared
   exists the caller must hold an active membership in that hospital.
 - Branch endpoints: GET/POST `/branches`; GET/PATCH/DELETE `/branches/{id}`.
 - Department endpoints: GET `/departments?branchId=&active=&search=`; POST `/departments` (body has branchId);
-  GET/PATCH/DELETE `/departments/{id}`.
+  GET/PATCH/DELETE `/departments/{id}`. `branchId` cannot change after creation (create a new department instead).
 - Staff endpoints: GET/POST `/staff`; GET/PATCH `/staff/{id}`; PUT `/staff/{id}/roles`.
 - Role endpoints: GET/POST `/roles`; GET/PATCH/DELETE `/roles/{id}`; PUT `/roles/{id}/permissions`; GET `/permissions`.
 - Doctor endpoints: GET/POST `/doctors`; GET/PATCH/DELETE `/doctors/{id}`; PUT `/doctors/{id}/departments`.

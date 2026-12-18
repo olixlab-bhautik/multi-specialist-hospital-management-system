@@ -38,10 +38,10 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 | Layer                                | Status | Notes                                                            |
 | ------------------------------------ | ------ | ---------------------------------------------------------------- |
 | Table: `departments` (per branch)    | ✅     | unique (branch_id, name/code); composite FK to branch + hospital |
-| Zod schemas                          | ⬜     |                                                                  |
-| Service                              | ⬜     |                                                                  |
-| Controller + routes: `/departments`  | ⬜     |                                                                  |
-| Tests                                | ⬜     |                                                                  |
+| Zod schemas                          | ✅     | code uppercased; `branchId` immutable (strict update schema)     |
+| Service                              | ✅     | name (case-insensitive) + code unique per branch; branch must be active; reactivation needs active branch |
+| Controller + routes: `/api/v1/hospitals/:hospitalId/departments` | ✅ | list (branchId, search, active, pages), get, create, patch, delete = deactivate |
+| Tests                                | ✅     | 27 Vitest tests incl. cross-hospital isolation and branch rule   |
 | Frontend                             | ⬜     |                                                                  |
 
 ## Panel 3 — Staff & Access
@@ -103,3 +103,5 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 - Split tsconfig: `tsconfig.json` type-checks src + tests, `tsconfig.build.json` compiles src → dist.
 - Hospital-scoped resources nest under `/hospitals/:hospitalId/...` (SYSTEM-DESIGN.md updated).
 - Branch CRUD done. `npm test`: 43/43 passing (21 hospital, 22 branch).
+- Pushed to GitHub per BRANCH.md: PR #1 (hospital), PR #2 (branch, stacked on #1).
+- Department CRUD done on `feat/department-crud`. `npm test`: 70/70 passing (+27 department).
