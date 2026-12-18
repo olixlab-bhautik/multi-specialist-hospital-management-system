@@ -102,7 +102,7 @@ ss -ltn | grep -E ':4100|:5433'            # are the ports listening?
 | `Environment variable not found: DATABASE_URL` | Missing `backend/.env`: copy from `.env.example` |
 | Prisma says "update available" (8.0 RC) | Ignore; project is pinned to Prisma 7.10.1 |
 
-## API quick test (hospitals, branches, departments)
+## API quick test (hospitals, branches, departments, roles)
 
 ```bash
 B=http://localhost:4100/api/v1/hospitals
@@ -131,4 +131,14 @@ curl -s "$D?branchId=1&search=card&active=true"
 curl -s $D/1
 curl -s -X PATCH $D/1 -H 'content-type: application/json' -d '{"description":"Heart care"}'
 curl -s -X DELETE $D/1        # deactivates
+```
+
+```bash
+curl -s http://localhost:4100/api/v1/permissions
+R=http://localhost:4100/api/v1/hospitals/1/roles
+curl -s "$R?search=nurse"
+curl -s -X POST $R -H 'content-type: application/json' \
+  -d '{"key":"senior_nurse","name":"Senior Nurse","permissions":["staff:read","departments:read"]}'
+curl -s -X PUT $R/6/permissions -H 'content-type: application/json' -d '{"permissions":["staff:read"]}'
+curl -s -X DELETE $R/6        # deactivates (409 for hospital_admin)
 ```

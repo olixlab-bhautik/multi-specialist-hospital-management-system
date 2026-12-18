@@ -52,7 +52,8 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 | Seed default permissions + roles | ✅ | 13 permissions in code; 5 default roles copied per hospital in a transaction; 8 tests |
 | Auth (login, refresh, logout, me)                                                                                               | ⬜     | JWT + Argon2id libraries not chosen yet                      |
 | RBAC middleware                                                                                                                 | ⬜     |                                                              |
-| Controller + routes: `/staff`, `/roles`, `/permissions`                                                                         | ⬜     |                                                              |
+| Controller + routes: `/roles`, `/permissions` | ✅ | role CRUD + PUT permissions; system role protected; 28 tests |
+| Controller + routes: `/staff` | ⬜ | |
 | Tests                                                                                                                           | ⬜     |                                                              |
 | Frontend                                                                                                                        | ⬜     |                                                              |
 
@@ -107,3 +108,5 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 - Department CRUD done on `feat/department-crud`. `npm test`: 70/70 passing (+27 department).
 - RBAC seed on `feat/rbac-seed-roles`: permission catalogue + default roles; POST /hospitals creates
   roles in the same transaction; dev DB backfilled (CCH, GVH). `npm test`: 78/78 passing.
+- Role CRUD on `feat/role-crud`: GET /permissions, roles CRUD, PUT /roles/:id/permissions;
+  hospital_admin cannot be deactivated or change permissions. `npm test`: 106/106 passing.
