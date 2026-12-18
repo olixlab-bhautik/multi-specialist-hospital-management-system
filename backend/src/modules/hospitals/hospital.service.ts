@@ -1,6 +1,7 @@
 import type { Prisma } from "../../generated/prisma/client.js";
 import { ConflictError, NotFoundError } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
+import { ensureDefaultRoles } from "../roles/role.service.js";
 import type {
   CreateHospitalInput,
   ListHospitalsQuery,
@@ -80,7 +81,13 @@ async function assertCodeAvailable(code: string, exceptId?: number): Promise<voi
 
 export async function createHospital(input: CreateHospitalInput): Promise<HospitalDto> {
   await assertCodeAvailable(input.code);
-  return prisma.hospital.create({ data: input, select: hospitalSelect });
+
+  // Interactive transaction: if creating the default roles fails, the hospital insert is rolled back too.
+  return prisma.$transaction(async (tx) => {
+    const hospital = await tx.hospital.create({ data: input, select: hospitalSelect });
+    await ensureDefaultRoles(tx, hospital.id);
+    return hospital;
+  });
 }
 
 export async function updateHospital(
