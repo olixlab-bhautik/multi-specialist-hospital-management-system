@@ -1,0 +1,101 @@
+import type { Prisma } from "../../generated/prisma/client.js";
+import { ConflictError, NotFoundError } from "../../lib/errors.js";
+import { prisma } from "../../lib/prisma.js";
+import type {
+  CreateHospitalInput,
+  ListHospitalsQuery,
+  UpdateHospitalInput,
+} from "./hospital.schema.js";
+
+// The exact columns the API returns; new table columns stay private until added here.
+const hospitalSelect = {
+  id: true,
+  name: true,
+  code: true,
+  timezone: true,
+  phone: true,
+  email: true,
+  address: true,
+  active: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.HospitalSelect;
+
+export type HospitalDto = Prisma.HospitalGetPayload<{ select: typeof hospitalSelect }>;
+
+export interface HospitalList {
+  data: HospitalDto[];
+  meta: { page: number; pageSize: number; total: number; totalPages: number };
+}
+
+export async function listHospitals(query: ListHospitalsQuery): Promise<HospitalList> {
+  const where: Prisma.HospitalWhereInput = {};
+  if (query.active !== undefined) {
+    where.active = query.active;
+  }
+  if (query.search) {
+    where.OR = [
+      { name: { contains: query.search, mode: "insensitive" } },
+      { code: { contains: query.search, mode: "insensitive" } },
+    ];
+  }
+
+  // Both queries in one transaction so `total` matches the page we return.
+  const [data, total] = await prisma.$transaction([
+    prisma.hospital.findMany({
+      where,
+      select: hospitalSelect,
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      skip: (query.page - 1) * query.pageSize,
+      take: query.pageSize,
+    }),
+    prisma.hospital.count({ where }),
+  ]);
+
+  return {
+    data,
+    meta: {
+      page: query.page,
+      pageSize: query.pageSize,
+      total,
+      totalPages: Math.ceil(total / query.pageSize),
+    },
+  };
+}
+
+export async function getHospital(id: number): Promise<HospitalDto> {
+  const hospital = await prisma.hospital.findUnique({ where: { id }, select: hospitalSelect });
+  if (!hospital) {
+    throw new NotFoundError(`Hospital ${id} not found`);
+  }
+  return hospital;
+}
+
+async function assertCodeAvailable(code: string, exceptId?: number): Promise<void> {
+  const existing = await prisma.hospital.findUnique({ where: { code }, select: { id: true } });
+  if (existing && existing.id !== exceptId) {
+    throw new ConflictError(`Hospital code ${code} is already in use`);
+  }
+}
+
+export async function createHospital(input: CreateHospitalInput): Promise<HospitalDto> {
+  await assertCodeAvailable(input.code);
+  return prisma.hospital.create({ data: input, select: hospitalSelect });
+}
+
+export async function updateHospital(
+  id: number,
+  input: UpdateHospitalInput,
+): Promise<HospitalDto> {
+  await getHospital(id);
+  if (input.code) {
+    await assertCodeAvailable(input.code, id);
+  }
+  return prisma.hospital.update({ where: { id }, data: input, select: hospitalSelect });
+}
+
+// Hospitals are never removed: other records point at them, so "delete" means deactivate.
+export async function deactivateHospital(id: number): Promise<HospitalDto> {
+  await getHospital(id);
+  return prisma.hospital.update({ where: { id }, data: { active: false }, select: hospitalSelect });
+}
