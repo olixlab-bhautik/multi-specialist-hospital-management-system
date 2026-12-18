@@ -1,5 +1,6 @@
 import express, { type Express } from "express";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
+import { branchRoutes } from "./modules/branches/branch.routes.js";
 import { hospitalRoutes } from "./modules/hospitals/hospital.routes.js";
 
 export function createApp(): Express {
@@ -12,6 +13,7 @@ export function createApp(): Express {
   });
 
   app.use("/api/v1/hospitals", hospitalRoutes);
+  app.use("/api/v1/hospitals/:hospitalId/branches", branchRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
