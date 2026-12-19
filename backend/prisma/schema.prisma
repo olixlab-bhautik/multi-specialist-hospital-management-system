@@ -170,6 +170,7 @@ model Employee {
   hospitalId   Int      @map("hospital_id")
   userId       Int?     @map("user_id")
   employeeCode String   @map("employee_code")
+  fullName     String   @map("full_name")
   departmentId Int?     @map("department_id")
   designation  String
   joinedOn     DateTime @map("joined_on") @db.Date

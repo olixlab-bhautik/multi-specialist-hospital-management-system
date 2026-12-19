@@ -49,9 +49,9 @@ Panel 3 — Staff & Access
 - membership_roles(membership_id, role_id, hospital_id); primary key (membership_id, role_id);
   membership and role must belong to the same hospital.
 - refresh_sessions(id, user_id, token_hash unique, expires_at, revoked_at?, created_at).
-- employees(id, hospital_id, user_id?, employee_code, department_id?, designation,
+- employees(id, hospital_id, user_id?, employee_code, full_name, department_id?, designation,
   joined_on, active, created_at, updated_at); unique (hospital_id, employee_code), unique (hospital_id, user_id);
-  department must belong to the employee's hospital.
+  department must belong to the employee's hospital. Staff without a login have user_id = null.
 
 Panel 4 — Doctor (an employee with a doctor profile)
 - doctors(id, hospital_id, employee_id unique, registration_number, specialization, qualification?,
@@ -73,7 +73,8 @@ Shared
   - receptionist: departments, doctors, staff (read).
   - accountant: hospital, departments (read).
 - `is_system` roles (hospital_admin) cannot be deleted or lose permissions.
-- The last active hospital admin cannot be removed (409).
+- The last active hospital admin cannot be deactivated or lose the hospital_admin role (409).
+- Roles are given to staff through their membership, so only staff with a login can hold roles.
 
 ### Integrity rules
 - Same-hospital links are enforced by composite foreign keys, e.g. (department_id, hospital_id) → departments(id, hospital_id).
@@ -103,7 +104,9 @@ Shared
   exists the caller must hold an active membership in that hospital.
 - Department endpoints: GET `/departments?active=&search=`; POST `/departments`;
   GET/PATCH/DELETE `/departments/{id}`. Unknown fields in PATCH are rejected (422).
-- Staff endpoints: GET/POST `/staff`; GET/PATCH `/staff/{id}`; PUT `/staff/{id}/roles`.
+- Staff endpoints: GET `/staff?departmentId=&active=&search=`; POST `/staff` (optional `login: {email, password}`
+  and `roleIds`); GET/PATCH/DELETE `/staff/{id}`; PUT `/staff/{id}/roles` (replaces the set).
+  Deactivating staff also deactivates their membership; `joinedOn` is a `YYYY-MM-DD` date.
 - Role endpoints: GET/POST `/roles`; GET/PATCH/DELETE `/roles/{id}`; PUT `/roles/{id}/permissions` (replaces the set).
   Role `key` is immutable; responses list permission keys and `memberCount`.
 - Permission catalogue: GET `/api/v1/permissions` (global, not hospital-scoped).
@@ -136,7 +139,7 @@ Shared
 - Deactivate referenced master records rather than destructively deleting history.
 
 ## Security and reliability
-- Hash passwords with Argon2id; short-lived access tokens and rotated refresh tokens.
+- Hash passwords with bcrypt (async, cost 10, max 72 bytes); short-lived access tokens and rotated refresh tokens.
 - Next.js BFF keeps tokens server-side or in secure HttpOnly cookies; protect against CSRF.
 - Validate issuer, audience, expiry and permissions; revoke refresh sessions on logout.
 - Restrict CORS if direct browser access is used; rate-limit authentication.

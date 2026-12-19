@@ -17,13 +17,13 @@
 | Validation | Zod (request bodies, params, query, environment config) |
 | Database   | PostgreSQL 17 (local: Docker Compose), Prisma ORM 7     |
 | Migrations | Prisma Migrate                                          |
+| Auth       | bcrypt (password hashing), jsonwebtoken (JWT, phase 3)  |
 | Testing    | Vitest, Supertest, ESLint, Prettier                     |
 | Later      | Redis, BullMQ, private object storage                   |
 
 ### Not yet chosen — ask before adding
 
 - API documentation (OpenAPI / Swagger UI).
-- JWT library and Argon2id hashing library (phase 3).
 - CORS, security headers and rate-limiting middleware.
 - Logging library.
 
@@ -65,6 +65,7 @@ hospital-management/
           hospital.schema.ts      # Zod input schemas + inferred types
         departments/            # same 4 files, nested under /hospitals/:hospitalId
         roles/                  # permission catalogue, default role templates, role service
+        staff/                  # employees + optional login (users, memberships, membership_roles)
         auth/               # add when needed
         doctors/
         patients/

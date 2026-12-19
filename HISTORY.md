@@ -49,10 +49,10 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 | ------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------ |
 | Tables: `users`, `memberships`, `roles`, `permissions`, `role_permissions`, `membership_roles`, `refresh_sessions`, `employees` | ✅     | custom roles per hospital; employee department FK scoped by hospital |
 | Seed default permissions + roles | ✅ | 11 permissions in code; 5 default roles copied per hospital in a transaction; 8 tests |
-| Auth (login, refresh, logout, me)                                                                                               | ⬜     | JWT + Argon2id libraries not chosen yet                      |
+| Auth (login, refresh, logout, me)                                                                                               | ⬜     | jsonwebtoken + bcrypt chosen; next branch `feat/auth-login`  |
 | RBAC middleware                                                                                                                 | ⬜     |                                                              |
 | Controller + routes: `/roles`, `/permissions` | ✅ | role CRUD + PUT permissions; system role protected; 28 tests |
-| Controller + routes: `/staff` | ⬜ | |
+| Controller + routes: `/staff` | ✅ | staff CRUD + PUT roles; optional login (bcrypt hash) in one transaction; last admin protected; 35 tests |
 | Tests                                                                                                                           | ⬜     |                                                              |
 | Frontend                                                                                                                        | ⬜     |                                                              |
 
@@ -119,3 +119,8 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 - Department create/reactivate now requires an active hospital (409).
 - Added a "Keeping docs in sync" rule to CLAUDE.md.
 - `npm run typecheck` clean. `npm test`: 80/80 passing (21 hospital, 23 department, 28 roles, 8 seed).
+- Staff CRUD on `feat/staff-crud` (stacked on the branch removal): GET/POST /staff, GET/PATCH/DELETE /staff/:id,
+  PUT /staff/:id/roles. Optional login creates user + membership + roles in one transaction.
+- Migration `add_employee_full_name`: staff without a login still need a name.
+- Installed bcrypt 6 + @types/bcrypt; jsonwebtoken comes with `feat/auth-login`.
+- `npm run typecheck` clean. `npm test`: 115/115 passing (+35 staff).

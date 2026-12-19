@@ -102,7 +102,7 @@ ss -ltn | grep -E ':4100|:5433'            # are the ports listening?
 | `Environment variable not found: DATABASE_URL` | Missing `backend/.env`: copy from `.env.example` |
 | Prisma says "update available" (8.0 RC) | Ignore; project is pinned to Prisma 7.10.1 |
 
-## API quick test (hospitals, departments, roles)
+## API quick test (hospitals, departments, roles, staff)
 
 ```bash
 B=http://localhost:4100/api/v1/hospitals
@@ -132,4 +132,18 @@ curl -s -X POST $R -H 'content-type: application/json' \
   -d '{"key":"senior_nurse","name":"Senior Nurse","permissions":["staff:read","departments:read"]}'
 curl -s -X PUT $R/6/permissions -H 'content-type: application/json' -d '{"permissions":["staff:read"]}'
 curl -s -X DELETE $R/6        # deactivates (409 for hospital_admin)
+```
+
+```bash
+# Ids below are examples: take real ones from GET /departments and GET /roles (hospital_admin).
+S=http://localhost:4100/api/v1/hospitals/1/staff
+curl -s -X POST $S -H 'content-type: application/json' \
+  -d '{"fullName":"Asha Patel","employeeCode":"EMP-001","designation":"Staff Nurse","joinedOn":"2026-01-15","departmentId":1}'
+curl -s -X POST $S -H 'content-type: application/json' \
+  -d '{"fullName":"Ravi Shah","employeeCode":"EMP-002","designation":"Admin","joinedOn":"2026-01-15",
+       "login":{"email":"ravi@example.test","password":"synthetic-pass-1"},"roleIds":[1]}'
+curl -s "$S?search=asha&active=true"
+curl -s -X PATCH $S/1 -H 'content-type: application/json' -d '{"designation":"Senior Nurse"}'
+curl -s -X PUT $S/2/roles -H 'content-type: application/json' -d '{"roleIds":[1,2]}'
+curl -s -X DELETE $S/2        # 409 while Ravi is the last active hospital admin
 ```
