@@ -1,6 +1,7 @@
 import type { Prisma } from "../../generated/prisma/client.js";
 import { ConflictError, NotFoundError } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
+import { recordAudit } from "../audit/audit.service.js";
 import { getDepartment } from "../departments/department.service.js";
 import { getHospital } from "../hospitals/hospital.service.js";
 import type {
@@ -148,7 +149,11 @@ async function getActiveEmployee(hospitalId: number, employeeId: number): Promis
   return employee;
 }
 
-export async function createDoctor(hospitalId: number, input: CreateDoctorInput): Promise<DoctorDto> {
+export async function createDoctor(
+  hospitalId: number,
+  input: CreateDoctorInput,
+  actorUserId: number,
+): Promise<DoctorDto> {
   const hospital = await getHospital(hospitalId);
   if (!hospital.active) {
     throw new ConflictError(`Hospital ${hospitalId} is inactive; reactivate it first`);
@@ -163,10 +168,21 @@ export async function createDoctor(hospitalId: number, input: CreateDoctorInput)
   }
   await assertRegistrationAvailable(hospitalId, input.registrationNumber);
 
-  const row = await prisma.doctor.create({
-    // Prisma accepts a decimal string for a Decimal column and stores it exactly.
-    data: { ...input, hospitalId },
-    select: doctorSelect,
+  const row = await prisma.$transaction(async (tx) => {
+    const created = await tx.doctor.create({
+      // Prisma accepts a decimal string for a Decimal column and stores it exactly.
+      data: { ...input, hospitalId },
+      select: doctorSelect,
+    });
+    await recordAudit(tx, {
+      hospitalId,
+      actorUserId,
+      action: "doctor.create",
+      resourceType: "doctor",
+      resourceId: created.id,
+      details: { employeeId: input.employeeId, registrationNumber: input.registrationNumber },
+    });
+    return created;
   });
   return toDoctorDto(row);
 }
@@ -175,6 +191,7 @@ export async function updateDoctor(
   hospitalId: number,
   id: number,
   input: UpdateDoctorInput,
+  actorUserId: number,
 ): Promise<DoctorDto> {
   const doctor = await getDoctor(hospitalId, id);
   if (input.registrationNumber) {
@@ -183,16 +200,31 @@ export async function updateDoctor(
   if (input.active === true && !doctor.active) {
     await getActiveEmployee(hospitalId, doctor.employee.id);
   }
-  const row = await prisma.doctor.update({
-    where: { id_hospitalId: { id, hospitalId } },
-    data: input,
-    select: doctorSelect,
+  const row = await prisma.$transaction(async (tx) => {
+    const updated = await tx.doctor.update({
+      where: { id_hospitalId: { id, hospitalId } },
+      data: input,
+      select: doctorSelect,
+    });
+    await recordAudit(tx, {
+      hospitalId,
+      actorUserId,
+      action: input.active === false ? "doctor.deactivate" : "doctor.update",
+      resourceType: "doctor",
+      resourceId: id,
+      details: { fields: Object.keys(input) },
+    });
+    return updated;
   });
   return toDoctorDto(row);
 }
 
-export async function deactivateDoctor(hospitalId: number, id: number): Promise<DoctorDto> {
-  return updateDoctor(hospitalId, id, { active: false });
+export async function deactivateDoctor(
+  hospitalId: number,
+  id: number,
+  actorUserId: number,
+): Promise<DoctorDto> {
+  return updateDoctor(hospitalId, id, { active: false }, actorUserId);
 }
 
 // Replaces the doctor's whole department list (PUT semantics); exactly one is primary.
@@ -200,6 +232,7 @@ export async function setDoctorDepartments(
   hospitalId: number,
   id: number,
   input: SetDoctorDepartmentsInput,
+  actorUserId: number,
 ): Promise<DoctorDto> {
   await getDoctor(hospitalId, id);
   for (const departmentId of input.departmentIds) {
@@ -218,6 +251,14 @@ export async function setDoctorDepartments(
         hospitalId,
         isPrimary: departmentId === input.primaryDepartmentId,
       })),
+    });
+    await recordAudit(tx, {
+      hospitalId,
+      actorUserId,
+      action: "doctor.set_departments",
+      resourceType: "doctor",
+      resourceId: id,
+      details: { departmentIds: input.departmentIds, primaryDepartmentId: input.primaryDepartmentId ?? null },
     });
   });
 

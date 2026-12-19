@@ -1,6 +1,7 @@
 import express, { type Express } from "express";
 import { requireAuth } from "./middleware/auth.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
+import { auditRoutes } from "./modules/audit/audit.routes.js";
 import { authRoutes } from "./modules/auth/auth.routes.js";
 import { departmentRoutes } from "./modules/departments/department.routes.js";
 import { doctorRoutes } from "./modules/doctors/doctor.routes.js";
@@ -28,6 +29,7 @@ export function createApp(): Express {
   app.use("/api/v1/hospitals/:hospitalId/roles", roleRoutes);
   app.use("/api/v1/hospitals/:hospitalId/staff", staffRoutes);
   app.use("/api/v1/hospitals/:hospitalId/doctors", doctorRoutes);
+  app.use("/api/v1/hospitals/:hospitalId/audit-events", auditRoutes);
   app.use("/api/v1/permissions", permissionRoutes);
 
   app.use(notFoundHandler);

@@ -106,7 +106,7 @@ ss -ltn | grep -E ':4100|:5433'            # are the ports listening?
 | `Environment variable not found: DATABASE_URL` | Missing `backend/.env`: copy from `.env.example` |
 | Prisma says "update available" (8.0 RC) | Ignore; project is pinned to Prisma 7.10.1 |
 
-## API quick test (auth, hospitals, departments, roles, staff, doctors)
+## API quick test (auth, hospitals, departments, roles, staff, doctors, audit)
 
 Every `/api/v1` request except login, refresh and logout needs `-H "$AUTH"` (401 without it, 403 without the permission).
 
@@ -174,4 +174,8 @@ curl -s -H "$AUTH" -X PUT $DR/1/departments -H 'content-type: application/json' 
   -d '{"departmentIds":[1,2],"primaryDepartmentId":1}'
 curl -s -H "$AUTH" -X PATCH $DR/1 -H 'content-type: application/json' -d '{"consultationFee":"650.50"}'
 curl -s -H "$AUTH" -X DELETE $DR/1       # deactivates
+```
+
+```bash
+curl -s -H "$AUTH" "http://localhost:4100/api/v1/hospitals/1/audit-events?resourceType=staff&page=1"
 ```

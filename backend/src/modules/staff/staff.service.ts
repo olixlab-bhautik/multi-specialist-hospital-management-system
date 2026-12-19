@@ -2,6 +2,7 @@ import bcrypt from "bcrypt";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { ConflictError, NotFoundError } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
+import { recordAudit } from "../audit/audit.service.js";
 import { getDepartment } from "../departments/department.service.js";
 import { getHospital } from "../hospitals/hospital.service.js";
 import type {
@@ -202,7 +203,11 @@ function isActiveAdmin(staff: StaffDto): staff is StaffDto & { login: NonNullabl
   );
 }
 
-export async function createStaff(hospitalId: number, input: CreateStaffInput): Promise<StaffDto> {
+export async function createStaff(
+  hospitalId: number,
+  input: CreateStaffInput,
+  actorUserId: number,
+): Promise<StaffDto> {
   await assertHospitalActive(hospitalId);
   await assertEmployeeCodeAvailable(hospitalId, input.employeeCode);
   if (input.departmentId) {
@@ -240,6 +245,14 @@ export async function createStaff(hospitalId: number, input: CreateStaffInput): 
       data: { ...employee, hospitalId, userId },
       select: { id: true },
     });
+    await recordAudit(tx, {
+      hospitalId,
+      actorUserId,
+      action: "staff.create",
+      resourceType: "staff",
+      resourceId: created.id,
+      details: { employeeCode: employee.employeeCode, withLogin: userId !== null, roleIds },
+    });
     return created.id;
   });
 
@@ -250,6 +263,7 @@ export async function updateStaff(
   hospitalId: number,
   id: number,
   input: UpdateStaffInput,
+  actorUserId: number,
 ): Promise<StaffDto> {
   const staff = await getStaff(hospitalId, id);
   if (input.employeeCode) {
@@ -267,6 +281,14 @@ export async function updateStaff(
 
   await prisma.$transaction(async (tx) => {
     await tx.employee.update({ where: { id_hospitalId: { id, hospitalId } }, data: input });
+    await recordAudit(tx, {
+      hospitalId,
+      actorUserId,
+      action: input.active === false ? "staff.deactivate" : "staff.update",
+      resourceType: "staff",
+      resourceId: id,
+      details: { fields: Object.keys(input) },
+    });
     if (input.active === false) {
       // An inactive employee cannot stay bookable as a doctor.
       await tx.doctor.updateMany({ where: { employeeId: id, hospitalId }, data: { active: false } });
@@ -289,8 +311,12 @@ export async function updateStaff(
   return getStaff(hospitalId, id);
 }
 
-export async function deactivateStaff(hospitalId: number, id: number): Promise<StaffDto> {
-  return updateStaff(hospitalId, id, { active: false });
+export async function deactivateStaff(
+  hospitalId: number,
+  id: number,
+  actorUserId: number,
+): Promise<StaffDto> {
+  return updateStaff(hospitalId, id, { active: false }, actorUserId);
 }
 
 // Replaces the staff member's whole role set (PUT semantics).
@@ -298,6 +324,7 @@ export async function setStaffRoles(
   hospitalId: number,
   id: number,
   input: SetStaffRolesInput,
+  actorUserId: number,
 ): Promise<StaffDto> {
   const staff = await getStaff(hospitalId, id);
   if (!staff.login) {
@@ -319,6 +346,14 @@ export async function setStaffRoles(
     await tx.membershipRole.deleteMany({ where: { membershipId: membership.id } });
     await tx.membershipRole.createMany({
       data: input.roleIds.map((roleId) => ({ membershipId: membership.id, roleId, hospitalId })),
+    });
+    await recordAudit(tx, {
+      hospitalId,
+      actorUserId,
+      action: "staff.set_roles",
+      resourceType: "staff",
+      resourceId: id,
+      details: { roleIds: input.roleIds },
     });
   });
 

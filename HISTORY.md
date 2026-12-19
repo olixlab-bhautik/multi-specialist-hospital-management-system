@@ -72,7 +72,7 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 | Item                           | Status | Notes |
 | ------------------------------ | ------ | ----- |
 | Table: `audit_events`          | ✅     |       |
-| Audit write helper in services | ⬜     |       |
+| Audit write helper in services | ✅     | `recordAudit(tx, …)` on staff, role and doctor writes; GET `/audit-events`; 6 tests |
 
 ---
 
@@ -133,3 +133,5 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 - Tests sign tokens through `authHeaderFor()`; "missing hospital" cases are now 403. `npm test`: 138/138 passing.
 - Doctors on `feat/doctor-crud`: CRUD + PUT /doctors/:id/departments; deactivating staff also deactivates
   their doctor profile. `npm test`: 162/162 passing (+24 doctor).
+- Audit on `feat/audit-events`: staff, role and doctor writes record an `audit_events` row in the same
+  transaction; GET /hospitals/:id/audit-events (audit:read). `npm test`: 168/168 passing (+6 audit).

@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { authUserId } from "../../middleware/auth.js";
 import {
   createDoctorSchema,
   doctorParamsSchema,
@@ -23,22 +24,22 @@ export async function getDoctor(req: Request, res: Response): Promise<void> {
 export async function createDoctor(req: Request, res: Response): Promise<void> {
   const { hospitalId } = hospitalScopeParamsSchema.parse(req.params);
   const input = createDoctorSchema.parse(req.body);
-  res.status(201).json(await doctorService.createDoctor(hospitalId, input));
+  res.status(201).json(await doctorService.createDoctor(hospitalId, input, authUserId(req)));
 }
 
 export async function updateDoctor(req: Request, res: Response): Promise<void> {
   const { hospitalId, id } = doctorParamsSchema.parse(req.params);
   const input = updateDoctorSchema.parse(req.body);
-  res.json(await doctorService.updateDoctor(hospitalId, id, input));
+  res.json(await doctorService.updateDoctor(hospitalId, id, input, authUserId(req)));
 }
 
 export async function setDoctorDepartments(req: Request, res: Response): Promise<void> {
   const { hospitalId, id } = doctorParamsSchema.parse(req.params);
   const input = setDoctorDepartmentsSchema.parse(req.body);
-  res.json(await doctorService.setDoctorDepartments(hospitalId, id, input));
+  res.json(await doctorService.setDoctorDepartments(hospitalId, id, input, authUserId(req)));
 }
 
 export async function deactivateDoctor(req: Request, res: Response): Promise<void> {
   const { hospitalId, id } = doctorParamsSchema.parse(req.params);
-  res.json(await doctorService.deactivateDoctor(hospitalId, id));
+  res.json(await doctorService.deactivateDoctor(hospitalId, id, authUserId(req)));
 }

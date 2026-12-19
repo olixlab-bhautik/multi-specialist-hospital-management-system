@@ -119,6 +119,10 @@ Shared
   (replaces the set; exactly one primary). `employeeId` is immutable; `consultationFee` is a decimal string
   such as "500.00". Staff must be active to get or regain a doctor profile; deactivating staff also
   deactivates their doctor profile.
+- Audit events: GET `/audit-events?action=&resourceType=&resourceId=&actorUserId=` (read-only, newest first).
+  Written in the same transaction as the change: `staff.create|update|deactivate|set_roles`,
+  `role.create|update|deactivate|set_permissions`, `doctor.create|update|deactivate|set_departments`.
+  Details hold ids and changed field names only, never passwords, tokens or clinical content.
 - DELETE on master records deactivates (active = false); it never removes rows.
 - Auth endpoints: POST `/auth/login`, `/auth/refresh`, `/auth/logout`; GET `/auth/me`.
   Access token: JWT HS256, 15 minutes, sent as `Authorization: Bearer <token>`.

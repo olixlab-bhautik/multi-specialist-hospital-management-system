@@ -1,6 +1,7 @@
 import type { Prisma } from "../../generated/prisma/client.js";
 import { ConflictError, NotFoundError } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
+import { recordAudit } from "../audit/audit.service.js";
 import { getHospital } from "../hospitals/hospital.service.js";
 import { DEFAULT_ROLES, PERMISSIONS, type PermissionKey } from "./role.defaults.js";
 import type {
@@ -168,7 +169,11 @@ function assertNotSystem(role: RoleDto, action: string): void {
   }
 }
 
-export async function createRole(hospitalId: number, input: CreateRoleInput): Promise<RoleDto> {
+export async function createRole(
+  hospitalId: number,
+  input: CreateRoleInput,
+  actorUserId: number,
+): Promise<RoleDto> {
   const hospital = await getHospital(hospitalId);
   if (!hospital.active) {
     throw new ConflictError(`Hospital ${hospitalId} is inactive; reactivate it before adding roles`);
@@ -182,8 +187,8 @@ export async function createRole(hospitalId: number, input: CreateRoleInput): Pr
     throw new ConflictError(`Role key ${input.key} is already in use in this hospital`);
   }
 
-  const row = await prisma.$transaction(async (tx) =>
-    tx.role.create({
+  const row = await prisma.$transaction(async (tx) => {
+    const created = await tx.role.create({
       data: {
         hospitalId,
         key: input.key,
@@ -192,8 +197,17 @@ export async function createRole(hospitalId: number, input: CreateRoleInput): Pr
         permissions: { create: await permissionRowsFor(tx, input.permissions) },
       },
       select: roleSelect,
-    }),
-  );
+    });
+    await recordAudit(tx, {
+      hospitalId,
+      actorUserId,
+      action: "role.create",
+      resourceType: "role",
+      resourceId: created.id,
+      details: { key: input.key, permissions: input.permissions },
+    });
+    return created;
+  });
   return toRoleDto(row);
 }
 
@@ -201,15 +215,27 @@ export async function updateRole(
   hospitalId: number,
   id: number,
   input: UpdateRoleInput,
+  actorUserId: number,
 ): Promise<RoleDto> {
   const role = await getRole(hospitalId, id);
   if (input.active === false) {
     assertNotSystem(role, "deactivated");
   }
-  const row = await prisma.role.update({
-    where: { id_hospitalId: { id, hospitalId } },
-    data: input,
-    select: roleSelect,
+  const row = await prisma.$transaction(async (tx) => {
+    const updated = await tx.role.update({
+      where: { id_hospitalId: { id, hospitalId } },
+      data: input,
+      select: roleSelect,
+    });
+    await recordAudit(tx, {
+      hospitalId,
+      actorUserId,
+      action: input.active === false ? "role.deactivate" : "role.update",
+      resourceType: "role",
+      resourceId: id,
+      details: { fields: Object.keys(input) },
+    });
+    return updated;
   });
   return toRoleDto(row);
 }
@@ -219,6 +245,7 @@ export async function setRolePermissions(
   hospitalId: number,
   id: number,
   input: SetRolePermissionsInput,
+  actorUserId: number,
 ): Promise<RoleDto> {
   const role = await getRole(hospitalId, id);
   assertNotSystem(role, "given different permissions");
@@ -230,18 +257,23 @@ export async function setRolePermissions(
     await tx.rolePermission.createMany({
       data: rows.map(({ permissionId }) => ({ roleId: id, permissionId })),
     });
+    await recordAudit(tx, {
+      hospitalId,
+      actorUserId,
+      action: "role.set_permissions",
+      resourceType: "role",
+      resourceId: id,
+      details: { permissions: input.permissions },
+    });
     return tx.role.findUniqueOrThrow({ where: { id }, select: roleSelect });
   });
   return toRoleDto(row);
 }
 
-export async function deactivateRole(hospitalId: number, id: number): Promise<RoleDto> {
-  const role = await getRole(hospitalId, id);
-  assertNotSystem(role, "deactivated");
-  const row = await prisma.role.update({
-    where: { id_hospitalId: { id, hospitalId } },
-    data: { active: false },
-    select: roleSelect,
-  });
-  return toRoleDto(row);
+export async function deactivateRole(
+  hospitalId: number,
+  id: number,
+  actorUserId: number,
+): Promise<RoleDto> {
+  return updateRole(hospitalId, id, { active: false }, actorUserId);
 }

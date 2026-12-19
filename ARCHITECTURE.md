@@ -68,6 +68,7 @@ hospital-management/
         staff/                  # employees + optional login (users, memberships, membership_roles)
         auth/                   # login, refresh, logout, me; token signing + permission check
         doctors/                # doctor profile on a staff member + department links
+        audit/                  # recordAudit(tx, …) helper + read-only audit-events endpoint
         patients/
         appointments/
     prisma/
