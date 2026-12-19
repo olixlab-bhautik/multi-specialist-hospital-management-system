@@ -2,6 +2,7 @@
 
 import { CircleAlert, LoaderCircle } from "lucide-react";
 import { useActionState } from "react";
+import { ReloadPageButton } from "@/components/reload-page-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -49,6 +50,9 @@ export function LoginForm() {
           {pending && <LoaderCircle className="animate-spin" />}
           {pending ? "Signing in…" : "Sign in"}
         </Button>
+        <div className="flex justify-end">
+          <ReloadPageButton disabled={pending} />
+        </div>
       </FieldGroup>
     </form>
   );

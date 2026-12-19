@@ -2,6 +2,7 @@
 
 import { ChevronsUpDown, LogOut } from "lucide-react";
 import { useTransition } from "react";
+import { useSetPageReloadBlocked } from "@/components/reload-page-button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -26,8 +27,21 @@ function initials(fullName: string): string {
 
 export function NavUserMenu({ fullName, email }: { fullName: string; email: string }) {
   const { isMobile } = useSidebar();
+  const setReloadBlocked = useSetPageReloadBlocked();
   // A Server Action can be called like a function; the transition shows it is still running.
   const [pending, startTransition] = useTransition();
+
+  function signOut() {
+    if (pending) return;
+    setReloadBlocked?.(true);
+    startTransition(async () => {
+      try {
+        await logout();
+      } finally {
+        setReloadBlocked?.(false);
+      }
+    });
+  }
 
   const identity = (
     <>
@@ -68,7 +82,7 @@ export function NavUserMenu({ fullName, email }: { fullName: string; email: stri
             <DropdownMenuItem
               variant="destructive"
               disabled={pending}
-              onClick={() => startTransition(() => logout())}
+              onClick={signOut}
             >
               <LogOut />
               {pending ? "Logging out…" : "Log out"}

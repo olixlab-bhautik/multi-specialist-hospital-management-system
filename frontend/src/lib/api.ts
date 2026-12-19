@@ -20,10 +20,11 @@ function apiUrl(path: string): string {
   if (!base) {
     throw new Error("API_URL is not set; copy .env.example to .env.local");
   }
-  return `${base}/api/v1${path}`;
+  const prefix = path === "/health" ? "" : "/api/v1";
+  return `${base.replace(/\/$/, "")}${prefix}${path}`;
 }
 
-interface ApiRequestOptions {
+export interface ApiRequestOptions {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
   accessToken?: string;

@@ -1,10 +1,11 @@
 import { Skeleton } from "@/components/ui/skeleton";
-import { getCurrentUser } from "./current-user";
+import { getNavigationUser } from "./current-user";
 import { NavUserMenu } from "./nav-user-menu";
 
 // Server part: reads the session, then hands only name and email to the client menu.
 export async function UserMenu() {
-  const user = await getCurrentUser();
+  const user = await getNavigationUser();
+  if (!user) return null;
   return <NavUserMenu fullName={user.fullName} email={user.email} />;
 }
 
