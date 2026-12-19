@@ -267,6 +267,10 @@ export async function updateStaff(
 
   await prisma.$transaction(async (tx) => {
     await tx.employee.update({ where: { id_hospitalId: { id, hospitalId } }, data: input });
+    if (input.active === false) {
+      // An inactive employee cannot stay bookable as a doctor.
+      await tx.doctor.updateMany({ where: { employeeId: id, hospitalId }, data: { active: false } });
+    }
     if (!staff.login) {
       return;
     }

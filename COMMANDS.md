@@ -106,7 +106,7 @@ ss -ltn | grep -E ':4100|:5433'            # are the ports listening?
 | `Environment variable not found: DATABASE_URL` | Missing `backend/.env`: copy from `.env.example` |
 | Prisma says "update available" (8.0 RC) | Ignore; project is pinned to Prisma 7.10.1 |
 
-## API quick test (auth, hospitals, departments, roles, staff)
+## API quick test (auth, hospitals, departments, roles, staff, doctors)
 
 Every `/api/v1` request except login, refresh and logout needs `-H "$AUTH"` (401 without it, 403 without the permission).
 
@@ -163,4 +163,15 @@ curl -s -H "$AUTH" "$S?search=asha&active=true"
 curl -s -H "$AUTH" -X PATCH $S/1 -H 'content-type: application/json' -d '{"designation":"Senior Nurse"}'
 curl -s -H "$AUTH" -X PUT $S/2/roles -H 'content-type: application/json' -d '{"roleIds":[1,2]}'
 curl -s -H "$AUTH" -X DELETE $S/2        # 409 while Ravi is the last active hospital admin
+```
+
+```bash
+DR=http://localhost:4100/api/v1/hospitals/1/doctors
+curl -s -H "$AUTH" -X POST $DR -H 'content-type: application/json' \
+  -d '{"employeeId":1,"registrationNumber":"MMC-2019-123","specialization":"Cardiology","consultationFee":"500"}'
+curl -s -H "$AUTH" "$DR?search=cardio&active=true"
+curl -s -H "$AUTH" -X PUT $DR/1/departments -H 'content-type: application/json' \
+  -d '{"departmentIds":[1,2],"primaryDepartmentId":1}'
+curl -s -H "$AUTH" -X PATCH $DR/1 -H 'content-type: application/json' -d '{"consultationFee":"650.50"}'
+curl -s -H "$AUTH" -X DELETE $DR/1       # deactivates
 ```

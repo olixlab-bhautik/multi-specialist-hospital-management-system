@@ -61,10 +61,10 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 | Layer                                   | Status | Notes                                                 |
 | --------------------------------------- | ------ | ----------------------------------------------------- |
 | Tables: `doctors`, `doctor_departments` | ✅     | doctor = employee + profile; can work in several departments |
-| Zod schemas                             | ⬜     |                                                       |
-| Service                                 | ⬜     |                                                       |
-| Controller + routes: `/doctors`         | ⬜     |                                                       |
-| Tests                                   | ⬜     |                                                       |
+| Zod schemas                             | ✅     | registration number uppercased; fee as decimal string |
+| Service                                 | ✅     | staff must be active; one profile per staff; registration unique per hospital |
+| Controller + routes: `/doctors`         | ✅     | CRUD + PUT `/doctors/:id/departments` (one primary)   |
+| Tests                                   | ✅     | 24 Vitest tests                                       |
 | Frontend                                | ⬜     |                                                       |
 
 ## Shared
@@ -131,3 +131,5 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 - RBAC on `feat/auth-rbac-middleware`: all `/api/v1` routes except login/refresh/logout need a token and a
   permission; GET /hospitals lists only the caller's hospitals; POST /hospitals makes the creator admin.
 - Tests sign tokens through `authHeaderFor()`; "missing hospital" cases are now 403. `npm test`: 138/138 passing.
+- Doctors on `feat/doctor-crud`: CRUD + PUT /doctors/:id/departments; deactivating staff also deactivates
+  their doctor profile. `npm test`: 162/162 passing (+24 doctor).
