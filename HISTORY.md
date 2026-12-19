@@ -50,10 +50,10 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 | Tables: `users`, `memberships`, `roles`, `permissions`, `role_permissions`, `membership_roles`, `refresh_sessions`, `employees` | ✅     | custom roles per hospital; employee department FK scoped by hospital |
 | Seed default permissions + roles | ✅ | 11 permissions in code; 5 default roles copied per hospital in a transaction; 8 tests |
 | Auth (login, refresh, logout, me)                                                                                               | ✅     | JWT access 15 min + rotated refresh 7 days; `db:create-admin`; 15 tests |
-| RBAC middleware                                                                                                                 | ⬜     |                                                              |
+| RBAC middleware | ✅ | `requireAuth` + `requirePermission` on every route; creator of a hospital becomes its admin; 8 tests |
 | Controller + routes: `/roles`, `/permissions` | ✅ | role CRUD + PUT permissions; system role protected; 28 tests |
 | Controller + routes: `/staff` | ✅ | staff CRUD + PUT roles; optional login (bcrypt hash) in one transaction; last admin protected; 35 tests |
-| Tests                                                                                                                           | ⬜     |                                                              |
+| Tests | ✅ | every existing test now sends a token (`tests/helpers/auth.ts`) |
 | Frontend                                                                                                                        | ⬜     |                                                              |
 
 ## Panel 4 — Doctor
@@ -128,3 +128,6 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
   jsonwebtoken 9 + @types/jsonwebtoken; `JWT_SECRET` added to `.env` / `.env.example`.
 - `npm run db:create-admin` creates the first admin login (and the hospital if missing).
 - `npm test`: 130/130 passing (+15 auth).
+- RBAC on `feat/auth-rbac-middleware`: all `/api/v1` routes except login/refresh/logout need a token and a
+  permission; GET /hospitals lists only the caller's hospitals; POST /hospitals makes the creator admin.
+- Tests sign tokens through `authHeaderFor()`; "missing hospital" cases are now 403. `npm test`: 138/138 passing.

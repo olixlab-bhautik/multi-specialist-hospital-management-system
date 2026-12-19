@@ -3,12 +3,15 @@ import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/lib/prisma.js";
+import { ensureDefaultRoles } from "../src/modules/roles/role.service.js";
+import { authHeaderFor, createAllPermissionsRole } from "./helpers/auth.js";
 import { resetDatabase } from "./helpers/db.js";
 
 const app = createApp();
 
 const staffOf = (hospitalId: number | string) => `/api/v1/hospitals/${hospitalId}/staff`;
 
+let api: ReturnType<typeof request.agent>;
 let hospitalA: number;
 let hospitalB: number;
 let cardiology: number;
@@ -24,7 +27,7 @@ async function roleId(hospitalId: number, key: string): Promise<number> {
 }
 
 async function createStaff(hospitalId: number, body: object) {
-  return request(app).post(staffOf(hospitalId)).send(body);
+  return api.post(staffOf(hospitalId)).send(body);
 }
 
 const nurse = {
@@ -40,15 +43,23 @@ function withLogin(body: object, email: string, roleIds: number[] = []) {
 
 beforeEach(async () => {
   await resetDatabase();
-  // Created through the API so each hospital gets its default roles.
-  const a = await request(app)
-    .post("/api/v1/hospitals")
-    .send({ name: "City Care Hospital", code: "CCH", timezone: "Asia/Kolkata" });
-  const b = await request(app)
-    .post("/api/v1/hospitals")
-    .send({ name: "Green Valley Hospital", code: "GVH", timezone: "Asia/Kolkata" });
-  hospitalA = a.body.id;
-  hospitalB = b.body.id;
+  const a = await prisma.hospital.create({
+    data: { name: "City Care Hospital", code: "CCH", timezone: "Asia/Kolkata" },
+  });
+  const b = await prisma.hospital.create({
+    data: { name: "Green Valley Hospital", code: "GVH", timezone: "Asia/Kolkata" },
+  });
+  hospitalA = a.id;
+  hospitalB = b.id;
+  // The caller gets every permission through a non-admin role, so the admin-count rules
+  // below only see the admins these tests create.
+  for (const hospitalId of [hospitalA, hospitalB]) {
+    await ensureDefaultRoles(prisma, hospitalId);
+    await createAllPermissionsRole(hospitalId);
+  }
+  api = request
+    .agent(app)
+    .set("Authorization", await authHeaderFor([hospitalA, hospitalB], "test_all"));
 
   const card = await prisma.department.create({
     data: { hospitalId: hospitalA, name: "Cardiology", code: "CARD" },
@@ -84,7 +95,7 @@ describe("POST /hospitals/:hospitalId/staff", () => {
       login: null,
       roles: [],
     });
-    expect(await prisma.user.count()).toBe(0);
+    expect(await prisma.user.count({ where: { fullName: "Asha Patel" } })).toBe(0);
   });
 
   it("creates staff with a login and roles, storing only a bcrypt hash", async () => {
@@ -182,7 +193,8 @@ describe("POST /hospitals/:hospitalId/staff", () => {
     );
 
     expect(res.status).toBe(404);
-    expect(await prisma.user.count()).toBe(0);
+    expect(await prisma.employee.count()).toBe(0);
+    expect(await prisma.user.count({ where: { email: "asha@example.test" } })).toBe(0);
   });
 
   it("rejects an inactive role with 409", async () => {
@@ -200,10 +212,10 @@ describe("POST /hospitals/:hospitalId/staff", () => {
     expect(res.status).toBe(409);
   });
 
-  it("returns 404 for a missing hospital", async () => {
+  it("returns 403 for a hospital the caller does not belong to", async () => {
     const res = await createStaff(999, nurse);
 
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(403);
   });
 });
 
@@ -227,7 +239,7 @@ describe("GET /hospitals/:hospitalId/staff", () => {
   });
 
   it("lists only this hospital's staff, sorted by name", async () => {
-    const res = await request(app).get(staffOf(hospitalA));
+    const res = await api.get(staffOf(hospitalA));
 
     expect(res.status).toBe(200);
     expect(res.body.meta).toMatchObject({ total: 3, page: 1, pageSize: 20, totalPages: 1 });
@@ -239,9 +251,9 @@ describe("GET /hospitals/:hospitalId/staff", () => {
   });
 
   it("searches by name, code and designation", async () => {
-    const byName = await request(app).get(`${staffOf(hospitalA)}?search=meera`);
-    const byCode = await request(app).get(`${staffOf(hospitalA)}?search=emp-002`);
-    const byDesignation = await request(app).get(`${staffOf(hospitalA)}?search=nurse`);
+    const byName = await api.get(`${staffOf(hospitalA)}?search=meera`);
+    const byCode = await api.get(`${staffOf(hospitalA)}?search=emp-002`);
+    const byDesignation = await api.get(`${staffOf(hospitalA)}?search=nurse`);
 
     expect(byName.body.data.map((s: { employeeCode: string }) => s.employeeCode)).toEqual(["EMP-003"]);
     expect(byCode.body.data.map((s: { employeeCode: string }) => s.employeeCode)).toEqual(["EMP-002"]);
@@ -251,16 +263,16 @@ describe("GET /hospitals/:hospitalId/staff", () => {
   });
 
   it("filters by department and active flag", async () => {
-    const byDepartment = await request(app).get(`${staffOf(hospitalA)}?departmentId=${neurology}`);
+    const byDepartment = await api.get(`${staffOf(hospitalA)}?departmentId=${neurology}`);
     expect(byDepartment.body.data.map((s: { fullName: string }) => s.fullName)).toEqual(["Ravi Shah"]);
 
-    await request(app).delete(`${staffOf(hospitalA)}/3`);
-    const inactive = await request(app).get(`${staffOf(hospitalA)}?active=false`);
+    await api.delete(`${staffOf(hospitalA)}/3`);
+    const inactive = await api.get(`${staffOf(hospitalA)}?active=false`);
     expect(inactive.body.data.map((s: { fullName: string }) => s.fullName)).toEqual(["Meera Iyer"]);
   });
 
   it("returns 404 when filtering by another hospital's department", async () => {
-    const res = await request(app).get(`${staffOf(hospitalA)}?departmentId=${oncologyOfB}`);
+    const res = await api.get(`${staffOf(hospitalA)}?departmentId=${oncologyOfB}`);
 
     expect(res.status).toBe(404);
   });
@@ -269,7 +281,7 @@ describe("GET /hospitals/:hospitalId/staff", () => {
 describe("GET /hospitals/:hospitalId/staff/:id", () => {
   it("returns one staff member", async () => {
     const created = await createStaff(hospitalA, nurse);
-    const res = await request(app).get(`${staffOf(hospitalA)}/${created.body.id}`);
+    const res = await api.get(`${staffOf(hospitalA)}/${created.body.id}`);
 
     expect(res.status).toBe(200);
     expect(res.body.employeeCode).toBe("EMP-001");
@@ -277,13 +289,13 @@ describe("GET /hospitals/:hospitalId/staff/:id", () => {
 
   it("hides another hospital's staff with 404", async () => {
     const created = await createStaff(hospitalB, nurse);
-    const res = await request(app).get(`${staffOf(hospitalA)}/${created.body.id}`);
+    const res = await api.get(`${staffOf(hospitalA)}/${created.body.id}`);
 
     expect(res.status).toBe(404);
   });
 
   it("returns 404 when missing", async () => {
-    const res = await request(app).get(`${staffOf(hospitalA)}/999`);
+    const res = await api.get(`${staffOf(hospitalA)}/999`);
 
     expect(res.status).toBe(404);
   });
@@ -302,7 +314,7 @@ describe("PATCH /hospitals/:hospitalId/staff/:id", () => {
   });
 
   it("updates given fields and keeps the login name in step", async () => {
-    const res = await request(app)
+    const res = await api
       .patch(`${staffOf(hospitalA)}/${staffId}`)
       .send({ fullName: "Asha P. Patel", designation: "Senior Nurse", departmentId: neurology });
 
@@ -318,7 +330,7 @@ describe("PATCH /hospitals/:hospitalId/staff/:id", () => {
   });
 
   it("removes the department with null", async () => {
-    const res = await request(app)
+    const res = await api
       .patch(`${staffOf(hospitalA)}/${staffId}`)
       .send({ departmentId: null });
 
@@ -327,7 +339,7 @@ describe("PATCH /hospitals/:hospitalId/staff/:id", () => {
   });
 
   it("rejects an employee code used by someone else with 409", async () => {
-    const res = await request(app)
+    const res = await api
       .patch(`${staffOf(hospitalA)}/${staffId}`)
       .send({ employeeCode: "emp-002" });
 
@@ -335,18 +347,18 @@ describe("PATCH /hospitals/:hospitalId/staff/:id", () => {
   });
 
   it("rejects unknown fields and an empty body with 422", async () => {
-    const unknown = await request(app).patch(`${staffOf(hospitalA)}/${staffId}`).send({ userId: 5 });
-    const empty = await request(app).patch(`${staffOf(hospitalA)}/${staffId}`).send({});
+    const unknown = await api.patch(`${staffOf(hospitalA)}/${staffId}`).send({ userId: 5 });
+    const empty = await api.patch(`${staffOf(hospitalA)}/${staffId}`).send({});
 
     expect(unknown.status).toBe(422);
     expect(empty.status).toBe(422);
   });
 
   it("deactivates and reactivates the login together with the staff record", async () => {
-    const off = await request(app).patch(`${staffOf(hospitalA)}/${staffId}`).send({ active: false });
+    const off = await api.patch(`${staffOf(hospitalA)}/${staffId}`).send({ active: false });
     expect(off.body).toMatchObject({ active: false, login: { active: false } });
 
-    const on = await request(app).patch(`${staffOf(hospitalA)}/${staffId}`).send({ active: true });
+    const on = await api.patch(`${staffOf(hospitalA)}/${staffId}`).send({ active: true });
     expect(on.body).toMatchObject({ active: true, login: { active: true } });
   });
 });
@@ -365,7 +377,7 @@ describe("PUT /hospitals/:hospitalId/staff/:id/roles", () => {
 
   it("replaces the whole role set", async () => {
     const receptionist = await roleId(hospitalA, "receptionist");
-    const res = await request(app)
+    const res = await api
       .put(`${staffOf(hospitalA)}/${staffId}/roles`)
       .send({ roleIds: [receptionist, adminRole] });
 
@@ -374,7 +386,7 @@ describe("PUT /hospitals/:hospitalId/staff/:id/roles", () => {
   });
 
   it("clears all roles with an empty list", async () => {
-    const res = await request(app).put(`${staffOf(hospitalA)}/${staffId}/roles`).send({ roleIds: [] });
+    const res = await api.put(`${staffOf(hospitalA)}/${staffId}/roles`).send({ roleIds: [] });
 
     expect(res.status).toBe(200);
     expect(res.body.roles).toEqual([]);
@@ -382,7 +394,7 @@ describe("PUT /hospitals/:hospitalId/staff/:id/roles", () => {
 
   it("refuses roles for staff without a login with 409", async () => {
     const noLogin = await createStaff(hospitalA, { ...nurse, employeeCode: "EMP-002" });
-    const res = await request(app)
+    const res = await api
       .put(`${staffOf(hospitalA)}/${noLogin.body.id}/roles`)
       .send({ roleIds: [nurseRole] });
 
@@ -390,7 +402,7 @@ describe("PUT /hospitals/:hospitalId/staff/:id/roles", () => {
   });
 
   it("returns 404 for a role of another hospital", async () => {
-    const res = await request(app)
+    const res = await api
       .put(`${staffOf(hospitalA)}/${staffId}/roles`)
       .send({ roleIds: [await roleId(hospitalB, "nurse")] });
 
@@ -398,8 +410,8 @@ describe("PUT /hospitals/:hospitalId/staff/:id/roles", () => {
   });
 
   it("refuses to remove the last active hospital admin with 409", async () => {
-    await request(app).put(`${staffOf(hospitalA)}/${staffId}/roles`).send({ roleIds: [adminRole] });
-    const res = await request(app)
+    await api.put(`${staffOf(hospitalA)}/${staffId}/roles`).send({ roleIds: [adminRole] });
+    const res = await api
       .put(`${staffOf(hospitalA)}/${staffId}/roles`)
       .send({ roleIds: [nurseRole] });
 
@@ -407,13 +419,13 @@ describe("PUT /hospitals/:hospitalId/staff/:id/roles", () => {
   });
 
   it("allows removing an admin when another active admin exists", async () => {
-    await request(app).put(`${staffOf(hospitalA)}/${staffId}/roles`).send({ roleIds: [adminRole] });
+    await api.put(`${staffOf(hospitalA)}/${staffId}/roles`).send({ roleIds: [adminRole] });
     await createStaff(
       hospitalA,
       withLogin({ ...nurse, employeeCode: "EMP-002" }, "ravi@example.test", [adminRole]),
     );
 
-    const res = await request(app)
+    const res = await api
       .put(`${staffOf(hospitalA)}/${staffId}/roles`)
       .send({ roleIds: [nurseRole] });
 
@@ -424,7 +436,7 @@ describe("PUT /hospitals/:hospitalId/staff/:id/roles", () => {
 describe("DELETE /hospitals/:hospitalId/staff/:id", () => {
   it("deactivates instead of deleting", async () => {
     const created = await createStaff(hospitalA, nurse);
-    const res = await request(app).delete(`${staffOf(hospitalA)}/${created.body.id}`);
+    const res = await api.delete(`${staffOf(hospitalA)}/${created.body.id}`);
 
     expect(res.status).toBe(200);
     expect(res.body.active).toBe(false);
@@ -435,20 +447,20 @@ describe("DELETE /hospitals/:hospitalId/staff/:id", () => {
     const adminRole = await roleId(hospitalA, "hospital_admin");
     const admin = await createStaff(hospitalA, withLogin(nurse, "asha@example.test", [adminRole]));
 
-    const blocked = await request(app).delete(`${staffOf(hospitalA)}/${admin.body.id}`);
+    const blocked = await api.delete(`${staffOf(hospitalA)}/${admin.body.id}`);
     expect(blocked.status).toBe(409);
 
     await createStaff(
       hospitalA,
       withLogin({ ...nurse, employeeCode: "EMP-002" }, "ravi@example.test", [adminRole]),
     );
-    const allowed = await request(app).delete(`${staffOf(hospitalA)}/${admin.body.id}`);
+    const allowed = await api.delete(`${staffOf(hospitalA)}/${admin.body.id}`);
     expect(allowed.status).toBe(200);
   });
 
   it("returns 404 for another hospital's staff", async () => {
     const created = await createStaff(hospitalB, nurse);
-    const res = await request(app).delete(`${staffOf(hospitalA)}/${created.body.id}`);
+    const res = await api.delete(`${staffOf(hospitalA)}/${created.body.id}`);
 
     expect(res.status).toBe(404);
   });

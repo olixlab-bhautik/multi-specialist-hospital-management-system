@@ -99,9 +99,13 @@ Shared
 
 ## API conventions
 - Prefix `/api/v1`; JSON; pagination, filtering and stable sorting for lists.
-- Hospital endpoints: GET/POST `/hospitals`; GET/PATCH/DELETE `/hospitals/{id}` (platform-level until auth exists).
-- Hospital-scoped resources nest under `/hospitals/{hospitalId}` (below written relative to it); once auth
-  exists the caller must hold an active membership in that hospital.
+- Hospital endpoints: GET/POST `/hospitals`; GET/PATCH/DELETE `/hospitals/{id}`. GET lists only the caller's
+  hospitals; POST needs only a login and makes the creator the new hospital's hospital_admin.
+- Hospital-scoped resources nest under `/hospitals/{hospitalId}` (below written relative to it).
+- Every `/api/v1` route except login/refresh/logout needs a Bearer access token (401). Each route then needs one
+  permission in that hospital (403), checked on every request through an active membership, an active role and
+  an active user, so changes apply at once: `hospital:*` on `/hospitals/{id}`, `departments:*`, `roles:*`,
+  `staff:*`, `doctors:*` (`:read` for GET, `:write` for everything else), `audit:read`.
 - Department endpoints: GET `/departments?active=&search=`; POST `/departments`;
   GET/PATCH/DELETE `/departments/{id}`. Unknown fields in PATCH are rejected (422).
 - Staff endpoints: GET `/staff?departmentId=&active=&search=`; POST `/staff` (optional `login: {email, password}`

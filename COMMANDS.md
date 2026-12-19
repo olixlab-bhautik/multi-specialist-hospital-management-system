@@ -106,58 +106,61 @@ ss -ltn | grep -E ':4100|:5433'            # are the ports listening?
 | `Environment variable not found: DATABASE_URL` | Missing `backend/.env`: copy from `.env.example` |
 | Prisma says "update available" (8.0 RC) | Ignore; project is pinned to Prisma 7.10.1 |
 
-## API quick test (hospitals, departments, roles, staff)
+## API quick test (auth, hospitals, departments, roles, staff)
+
+Every `/api/v1` request except login, refresh and logout needs `-H "$AUTH"` (401 without it, 403 without the permission).
 
 ```bash
 A=http://localhost:4100/api/v1/auth
 curl -s -X POST $A/login -H 'content-type: application/json' \
   -d '{"email":"admin@example.test","password":"change-me-please"}'
 TOKEN=<accessToken from the login response>
-curl -s $A/me -H "Authorization: Bearer $TOKEN"
+AUTH="Authorization: Bearer $TOKEN"   # used by every request below
+curl -s $A/me -H "$AUTH"
 curl -s -X POST $A/refresh -H 'content-type: application/json' -d '{"refreshToken":"<refreshToken>"}'
 curl -s -X POST $A/logout -H 'content-type: application/json' -d '{"refreshToken":"<refreshToken>"}'
 ```
 
 ```bash
 B=http://localhost:4100/api/v1/hospitals
-curl -s -X POST $B -H 'content-type: application/json' \
+curl -s -H "$AUTH" -X POST $B -H 'content-type: application/json' \
   -d '{"name":"City Care Hospital","code":"CCH","timezone":"Asia/Kolkata"}'
-curl -s "$B?page=1&pageSize=10&search=city&active=true"
-curl -s $B/1
-curl -s -X PATCH $B/1 -H 'content-type: application/json' -d '{"phone":"+91-20-5550100"}'
-curl -s -X DELETE $B/1                                                          # deactivates
-curl -s -X PATCH $B/1 -H 'content-type: application/json' -d '{"active":true}'  # reactivates
+curl -s -H "$AUTH" "$B?page=1&pageSize=10&search=city&active=true"
+curl -s -H "$AUTH" $B/1
+curl -s -H "$AUTH" -X PATCH $B/1 -H 'content-type: application/json' -d '{"phone":"+91-20-5550100"}'
+curl -s -H "$AUTH" -X DELETE $B/1                                                          # deactivates
+curl -s -H "$AUTH" -X PATCH $B/1 -H 'content-type: application/json' -d '{"active":true}'  # reactivates
 ```
 
 ```bash
 D=http://localhost:4100/api/v1/hospitals/1/departments
-curl -s -X POST $D -H 'content-type: application/json' -d '{"name":"Cardiology","code":"CARD"}'
-curl -s "$D?search=card&active=true"
-curl -s $D/1
-curl -s -X PATCH $D/1 -H 'content-type: application/json' -d '{"description":"Heart care"}'
-curl -s -X DELETE $D/1        # deactivates
+curl -s -H "$AUTH" -X POST $D -H 'content-type: application/json' -d '{"name":"Cardiology","code":"CARD"}'
+curl -s -H "$AUTH" "$D?search=card&active=true"
+curl -s -H "$AUTH" $D/1
+curl -s -H "$AUTH" -X PATCH $D/1 -H 'content-type: application/json' -d '{"description":"Heart care"}'
+curl -s -H "$AUTH" -X DELETE $D/1        # deactivates
 ```
 
 ```bash
-curl -s http://localhost:4100/api/v1/permissions
+curl -s -H "$AUTH" http://localhost:4100/api/v1/permissions
 R=http://localhost:4100/api/v1/hospitals/1/roles
-curl -s "$R?search=nurse"
-curl -s -X POST $R -H 'content-type: application/json' \
+curl -s -H "$AUTH" "$R?search=nurse"
+curl -s -H "$AUTH" -X POST $R -H 'content-type: application/json' \
   -d '{"key":"senior_nurse","name":"Senior Nurse","permissions":["staff:read","departments:read"]}'
-curl -s -X PUT $R/6/permissions -H 'content-type: application/json' -d '{"permissions":["staff:read"]}'
-curl -s -X DELETE $R/6        # deactivates (409 for hospital_admin)
+curl -s -H "$AUTH" -X PUT $R/6/permissions -H 'content-type: application/json' -d '{"permissions":["staff:read"]}'
+curl -s -H "$AUTH" -X DELETE $R/6        # deactivates (409 for hospital_admin)
 ```
 
 ```bash
 # Ids below are examples: take real ones from GET /departments and GET /roles (hospital_admin).
 S=http://localhost:4100/api/v1/hospitals/1/staff
-curl -s -X POST $S -H 'content-type: application/json' \
+curl -s -H "$AUTH" -X POST $S -H 'content-type: application/json' \
   -d '{"fullName":"Asha Patel","employeeCode":"EMP-001","designation":"Staff Nurse","joinedOn":"2026-01-15","departmentId":1}'
-curl -s -X POST $S -H 'content-type: application/json' \
+curl -s -H "$AUTH" -X POST $S -H 'content-type: application/json' \
   -d '{"fullName":"Ravi Shah","employeeCode":"EMP-002","designation":"Admin","joinedOn":"2026-01-15",
        "login":{"email":"ravi@example.test","password":"synthetic-pass-1"},"roleIds":[1]}'
-curl -s "$S?search=asha&active=true"
-curl -s -X PATCH $S/1 -H 'content-type: application/json' -d '{"designation":"Senior Nurse"}'
-curl -s -X PUT $S/2/roles -H 'content-type: application/json' -d '{"roleIds":[1,2]}'
-curl -s -X DELETE $S/2        # 409 while Ravi is the last active hospital admin
+curl -s -H "$AUTH" "$S?search=asha&active=true"
+curl -s -H "$AUTH" -X PATCH $S/1 -H 'content-type: application/json' -d '{"designation":"Senior Nurse"}'
+curl -s -H "$AUTH" -X PUT $S/2/roles -H 'content-type: application/json' -d '{"roleIds":[1,2]}'
+curl -s -H "$AUTH" -X DELETE $S/2        # 409 while Ravi is the last active hospital admin
 ```

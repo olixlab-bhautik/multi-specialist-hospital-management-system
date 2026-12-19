@@ -4,9 +4,11 @@ import { createApp } from "../src/app.js";
 import { prisma } from "../src/lib/prisma.js";
 import { DEFAULT_ROLES, PERMISSIONS } from "../src/modules/roles/role.defaults.js";
 import { ensureDefaultRoles, syncPermissions } from "../src/modules/roles/role.service.js";
+import { authHeaderFor } from "./helpers/auth.js";
 import { resetDatabase } from "./helpers/db.js";
 
 const app = createApp();
+let api: ReturnType<typeof request.agent>;
 
 async function rolesOf(hospitalId: number) {
   return prisma.role.findMany({
@@ -27,6 +29,7 @@ async function createHospitalDirectly(code: string) {
 
 beforeEach(async () => {
   await resetDatabase();
+  api = request.agent(app).set("Authorization", await authHeaderFor([]));
 });
 
 afterAll(async () => {
@@ -45,7 +48,7 @@ describe("syncPermissions", () => {
 
 describe("POST /hospitals creates default roles", () => {
   it("copies every default role with its permissions into the new hospital", async () => {
-    const res = await request(app)
+    const res = await api
       .post("/api/v1/hospitals")
       .send({ name: "City Care Hospital", code: "CCH", timezone: "Asia/Kolkata" });
     expect(res.status).toBe(201);
@@ -61,7 +64,7 @@ describe("POST /hospitals creates default roles", () => {
   });
 
   it("marks only hospital_admin as a system role with every permission", async () => {
-    const res = await request(app)
+    const res = await api
       .post("/api/v1/hospitals")
       .send({ name: "City Care Hospital", code: "CCH", timezone: "Asia/Kolkata" });
 
@@ -72,10 +75,10 @@ describe("POST /hospitals creates default roles", () => {
   });
 
   it("gives each hospital its own copy of the roles", async () => {
-    const a = await request(app)
+    const a = await api
       .post("/api/v1/hospitals")
       .send({ name: "City Care Hospital", code: "CCH", timezone: "Asia/Kolkata" });
-    const b = await request(app)
+    const b = await api
       .post("/api/v1/hospitals")
       .send({ name: "Green Valley Hospital", code: "GVH", timezone: "Asia/Kolkata" });
 
@@ -85,10 +88,10 @@ describe("POST /hospitals creates default roles", () => {
   });
 
   it("creates no hospital and no roles when the hospital is rejected", async () => {
-    await request(app)
+    await api
       .post("/api/v1/hospitals")
       .send({ name: "City Care Hospital", code: "CCH", timezone: "Asia/Kolkata" });
-    const duplicate = await request(app)
+    const duplicate = await api
       .post("/api/v1/hospitals")
       .send({ name: "Copy", code: "CCH", timezone: "Asia/Kolkata" });
 

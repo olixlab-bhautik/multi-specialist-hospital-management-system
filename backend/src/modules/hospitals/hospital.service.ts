@@ -29,8 +29,9 @@ export interface HospitalList {
   meta: { page: number; pageSize: number; total: number; totalPages: number };
 }
 
-export async function listHospitals(query: ListHospitalsQuery): Promise<HospitalList> {
-  const where: Prisma.HospitalWhereInput = {};
+// Only hospitals where the caller has an active membership.
+export async function listHospitals(userId: number, query: ListHospitalsQuery): Promise<HospitalList> {
+  const where: Prisma.HospitalWhereInput = { memberships: { some: { userId, active: true } } };
   if (query.active !== undefined) {
     where.active = query.active;
   }
@@ -79,13 +80,28 @@ async function assertCodeAvailable(code: string, exceptId?: number): Promise<voi
   }
 }
 
-export async function createHospital(input: CreateHospitalInput): Promise<HospitalDto> {
+// The creator becomes the new hospital's admin, so someone can manage it straight away.
+export async function createHospital(
+  userId: number,
+  input: CreateHospitalInput,
+): Promise<HospitalDto> {
   await assertCodeAvailable(input.code);
 
-  // Interactive transaction: if creating the default roles fails, the hospital insert is rolled back too.
+  // Interactive transaction: if any later step fails, the hospital insert is rolled back too.
   return prisma.$transaction(async (tx) => {
     const hospital = await tx.hospital.create({ data: input, select: hospitalSelect });
     await ensureDefaultRoles(tx, hospital.id);
+    const admin = await tx.role.findUniqueOrThrow({
+      where: { hospitalId_key: { hospitalId: hospital.id, key: "hospital_admin" } },
+      select: { id: true },
+    });
+    const membership = await tx.membership.create({
+      data: { userId, hospitalId: hospital.id },
+      select: { id: true },
+    });
+    await tx.membershipRole.create({
+      data: { membershipId: membership.id, roleId: admin.id, hospitalId: hospital.id },
+    });
     return hospital;
   });
 }
