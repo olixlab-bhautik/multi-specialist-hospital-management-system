@@ -17,7 +17,7 @@
 | Validation | Zod (request bodies, params, query, environment config) |
 | Database   | PostgreSQL 17 (local: Docker Compose), Prisma ORM 7     |
 | Migrations | Prisma Migrate                                          |
-| Auth       | bcrypt (password hashing), jsonwebtoken (JWT, phase 3)  |
+| Auth       | bcrypt (password hashing), jsonwebtoken (JWT access tokens) |
 | Testing    | Vitest, Supertest, ESLint, Prettier                     |
 | Later      | Redis, BullMQ, private object storage                   |
 
@@ -56,7 +56,7 @@ hospital-management/
       server.ts             # starts the HTTP server (app.listen)
       config/               # Zod-validated environment config
       lib/                  # shared Prisma client, error classes
-      middleware/           # error handler, validation, auth (when needed)
+      middleware/           # error handler, requireAuth, requirePermission
       modules/
         hospitals/
           hospital.routes.ts      # URL + method → controller function
@@ -66,13 +66,14 @@ hospital-management/
         departments/            # same 4 files, nested under /hospitals/:hospitalId
         roles/                  # permission catalogue, default role templates, role service
         staff/                  # employees + optional login (users, memberships, membership_roles)
-        auth/               # add when needed
+        auth/                   # login, refresh, logout, me; token signing + permission check
         doctors/
         patients/
         appointments/
     prisma/
       schema.prisma
       seed.ts               # npm run db:seed: permissions + default roles
+      create-admin.ts       # npm run db:create-admin: first hospital admin login (and hospital)
       migrations/
     prisma.config.ts        # Prisma CLI config (schema path, DATABASE_URL)
     docker-compose.yml      # local PostgreSQL 17 on port 5433

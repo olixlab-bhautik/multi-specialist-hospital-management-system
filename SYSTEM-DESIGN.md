@@ -113,6 +113,10 @@ Shared
 - Doctor endpoints: GET/POST `/doctors`; GET/PATCH/DELETE `/doctors/{id}`; PUT `/doctors/{id}/departments`.
 - DELETE on master records deactivates (active = false); it never removes rows.
 - Auth endpoints: POST `/auth/login`, `/auth/refresh`, `/auth/logout`; GET `/auth/me`.
+  Access token: JWT HS256, 15 minutes, sent as `Authorization: Bearer <token>`.
+  Refresh token: 32 random bytes, 7 days, stored as a SHA-256 hash in refresh_sessions, rotated on every
+  refresh; reusing a rotated token revokes all of the user's sessions. Login needs an active user and at least
+  one active membership; wrong email and wrong password give the same 401.
 - Resources: `/doctors`, `/patients`, `/appointments`, `/encounters`, `/admissions`.
 - Explicit transition endpoints: `/appointments/{id}/check-in`, `/cancel`, `/complete`.
 - Use 201 for creation, 401/403 for auth failures, 404 for missing, 409 for conflicts, 422 for validation.

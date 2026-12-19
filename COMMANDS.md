@@ -23,6 +23,9 @@ npm run db:up               # start PostgreSQL
 npm run db:deploy           # create all tables from migrations
 npm run db:generate         # generate the typed Prisma Client into src/generated/
 npm run db:seed             # permissions + default roles for every hospital (safe to re-run)
+# first admin login (also creates the hospital if the code is new); env vars keep the password out of history
+ADMIN_EMAIL=admin@example.test ADMIN_PASSWORD='change-me-please' ADMIN_NAME='First Admin' \
+  HOSPITAL_CODE=CCH HOSPITAL_NAME='City Care Hospital' npm run db:create-admin
 ```
 
 ## Database (PostgreSQL 17 in Docker, port 5433)
@@ -38,6 +41,7 @@ npm run db:seed             # permissions + default roles for every hospital (sa
 | Create migration without applying (to hand-edit SQL) | `npm run db:migrate -- --create-only --name <what_changed>` |
 | Apply pending migrations (no new ones; deploy-style) | `npm run db:deploy` |
 | Seed permissions + default roles (idempotent) | `npm run db:seed` |
+| Create first admin login (+ hospital) | `ADMIN_EMAIL=… ADMIN_PASSWORD=… ADMIN_NAME=… HOSPITAL_CODE=… npm run db:create-admin` |
 | Regenerate Prisma Client (after `schema.prisma` changes or fresh clone) | `npm run db:generate` |
 | Validate `schema.prisma` | `npx prisma validate` |
 | Format `schema.prisma` | `npx prisma format` |
@@ -103,6 +107,16 @@ ss -ltn | grep -E ':4100|:5433'            # are the ports listening?
 | Prisma says "update available" (8.0 RC) | Ignore; project is pinned to Prisma 7.10.1 |
 
 ## API quick test (hospitals, departments, roles, staff)
+
+```bash
+A=http://localhost:4100/api/v1/auth
+curl -s -X POST $A/login -H 'content-type: application/json' \
+  -d '{"email":"admin@example.test","password":"change-me-please"}'
+TOKEN=<accessToken from the login response>
+curl -s $A/me -H "Authorization: Bearer $TOKEN"
+curl -s -X POST $A/refresh -H 'content-type: application/json' -d '{"refreshToken":"<refreshToken>"}'
+curl -s -X POST $A/logout -H 'content-type: application/json' -d '{"refreshToken":"<refreshToken>"}'
+```
 
 ```bash
 B=http://localhost:4100/api/v1/hospitals
