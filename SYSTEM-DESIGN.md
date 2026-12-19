@@ -31,14 +31,13 @@
 Names below are database names (snake_case); Prisma models use PascalCase/camelCase mapped to them.
 `?` = nullable. All tables use integer auto-increment ids and UTC `timestamptz` timestamps.
 
-Panel 1 — Hospital & Branch
+Panel 1 — Hospital
 - hospitals(id, name, code unique, timezone, phone?, email?, address?, active, created_at, updated_at).
-- branches(id, hospital_id, name, code, address?, phone?, active, created_at, updated_at);
-  unique (hospital_id, code).
+- One hospital, no branches: departments sit directly under the hospital.
 
-Panel 2 — Department (belongs to a branch)
-- departments(id, hospital_id, branch_id, name, code, description?, active, created_at, updated_at);
-  unique (branch_id, name), unique (branch_id, code); (branch_id, hospital_id) → branches.
+Panel 2 — Department (belongs to the hospital)
+- departments(id, hospital_id, name, code, description?, active, created_at, updated_at);
+  unique (hospital_id, name), unique (hospital_id, code).
 
 Panel 3 — Staff & Access
 - users(id, email unique, password_hash, full_name, phone?, active, last_login_at?, created_at, updated_at).
@@ -50,37 +49,37 @@ Panel 3 — Staff & Access
 - membership_roles(membership_id, role_id, hospital_id); primary key (membership_id, role_id);
   membership and role must belong to the same hospital.
 - refresh_sessions(id, user_id, token_hash unique, expires_at, revoked_at?, created_at).
-- employees(id, hospital_id, user_id?, employee_code, branch_id?, department_id?, designation,
+- employees(id, hospital_id, user_id?, employee_code, department_id?, designation,
   joined_on, active, created_at, updated_at); unique (hospital_id, employee_code), unique (hospital_id, user_id);
-  department must belong to the employee's branch; department requires branch (CHECK).
+  department must belong to the employee's hospital.
 
 Panel 4 — Doctor (an employee with a doctor profile)
 - doctors(id, hospital_id, employee_id unique, registration_number, specialization, qualification?,
   consultation_fee decimal(10,2), active, created_at, updated_at); unique (hospital_id, registration_number).
 - doctor_departments(doctor_id, department_id, hospital_id, is_primary); primary key (doctor_id, department_id).
-  A doctor may work in departments of several branches of the same hospital.
+  A doctor may work in several departments of the same hospital.
 
 Shared
 - audit_events(id, hospital_id, actor_user_id?, action, resource_type, resource_id, occurred_at, details json?).
 
 ### Role rules
 - Permissions are a fixed list checked by code; hospitals cannot invent permissions.
-- Permission catalogue (`src/modules/roles/role.defaults.ts`): hospital:read/write, branches:read/write,
+- Permission catalogue (`src/modules/roles/role.defaults.ts`): hospital:read/write,
   departments:read/write, roles:read/write, staff:read/write, doctors:read/write, audit:read.
 - A new hospital receives a copy of default roles in the same transaction as the hospital insert;
   it may then edit, add or deactivate roles. `npm run db:seed` backfills missing roles.
   - hospital_admin (system): every permission.
-  - doctor, nurse: branches, departments, doctors (read).
-  - receptionist: branches, departments, doctors, staff (read).
-  - accountant: hospital, branches, departments (read).
+  - doctor, nurse: departments, doctors (read).
+  - receptionist: departments, doctors, staff (read).
+  - accountant: hospital, departments (read).
 - `is_system` roles (hospital_admin) cannot be deleted or lose permissions.
 - The last active hospital admin cannot be removed (409).
 
 ### Integrity rules
-- Same-hospital links are enforced by composite foreign keys, e.g. (branch_id, hospital_id) → branches(id, hospital_id).
-- Every query is scoped by hospital_id; branch-level records are also scoped by branch_id.
+- Same-hospital links are enforced by composite foreign keys, e.g. (department_id, hospital_id) → departments(id, hospital_id).
+- Every query is scoped by hospital_id.
 - Deactivate (active = false) instead of deleting; foreign keys use RESTRICT.
-- A branch with active departments cannot be deactivated (409).
+- Departments cannot be created or reactivated in an inactive hospital (409).
 - Store timestamps in UTC; display hospital timezone; use Prisma `Decimal` for money, never JS `number`.
 
 ### Later tables
@@ -102,9 +101,8 @@ Shared
 - Hospital endpoints: GET/POST `/hospitals`; GET/PATCH/DELETE `/hospitals/{id}` (platform-level until auth exists).
 - Hospital-scoped resources nest under `/hospitals/{hospitalId}` (below written relative to it); once auth
   exists the caller must hold an active membership in that hospital.
-- Branch endpoints: GET/POST `/branches`; GET/PATCH/DELETE `/branches/{id}`.
-- Department endpoints: GET `/departments?branchId=&active=&search=`; POST `/departments` (body has branchId);
-  GET/PATCH/DELETE `/departments/{id}`. `branchId` cannot change after creation (create a new department instead).
+- Department endpoints: GET `/departments?active=&search=`; POST `/departments`;
+  GET/PATCH/DELETE `/departments/{id}`. Unknown fields in PATCH are rejected (422).
 - Staff endpoints: GET/POST `/staff`; GET/PATCH `/staff/{id}`; PUT `/staff/{id}/roles`.
 - Role endpoints: GET/POST `/roles`; GET/PATCH/DELETE `/roles/{id}`; PUT `/roles/{id}/permissions` (replaces the set).
   Role `key` is immutable; responses list permission keys and `memberCount`.

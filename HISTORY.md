@@ -11,6 +11,7 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 | Local PostgreSQL 17 (Docker, port 5433)                    | ✅     | backend/docker-compose.yml                                  |
 | Prisma CLI + config + schema                               | ✅     | backend/prisma.config.ts, backend/prisma/schema.prisma      |
 | Initial migration (14 tables)                              | ✅     | backend/prisma/migrations/20261217123959_init               |
+| Remove branches (now 13 tables) | ✅ | backend/prisma/migrations/20261219054800_remove_branches |
 | Seed: default permissions + roles | ✅ | `npm run db:seed` (idempotent); new hospitals get default roles automatically |
 | Express app skeleton + `/health`                           | ✅     | `npm run dev` → http://localhost:4100/health                |
 | Prisma Client + PostgreSQL driver adapter                  | ✅     | `src/lib/prisma.ts`; regenerate with `npm run db:generate`  |
@@ -20,36 +21,34 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 
 ---
 
-## Panel 1 — Hospital & Branch
+## Panel 1 — Hospital
 
 | Layer                                             | Status | Notes                                                             |
 | ------------------------------------------------- | ------ | ----------------------------------------------------------------- |
-| Tables: `hospitals`, `branches`                   | ✅     | unique (hospital_id, code)                                        |
+| Table: `hospitals`                                | ✅     | one hospital; no branches                                         |
 | Hospital: Zod schemas                             | ✅     | code uppercased, IANA timezone check, email lowercased            |
 | Hospital: service                                 | ✅     | unique code → 409, missing → 404, delete = deactivate             |
 | Hospital: controller + routes `/api/v1/hospitals` | ✅     | list (page, pageSize, search, active), get, create, patch, delete |
 | Hospital: tests | ✅ | 21 Vitest tests |
-| Branch: schemas / service / controller / routes | ✅ | `/api/v1/hospitals/:hospitalId/branches`; code unique per hospital; no branches in inactive hospital (409); cannot deactivate with active departments (409) |
-| Branch: tests | ✅ | 22 Vitest tests incl. cross-hospital isolation |
 | Frontend                                          | ⬜     | After backend panels                                              |
 
 ## Panel 2 — Department
 
 | Layer                                | Status | Notes                                                            |
 | ------------------------------------ | ------ | ---------------------------------------------------------------- |
-| Table: `departments` (per branch)    | ✅     | unique (branch_id, name/code); composite FK to branch + hospital |
-| Zod schemas                          | ✅     | code uppercased; `branchId` immutable (strict update schema)     |
-| Service                              | ✅     | name (case-insensitive) + code unique per branch; branch must be active; reactivation needs active branch |
-| Controller + routes: `/api/v1/hospitals/:hospitalId/departments` | ✅ | list (branchId, search, active, pages), get, create, patch, delete = deactivate |
-| Tests                                | ✅     | 27 Vitest tests incl. cross-hospital isolation and branch rule   |
+| Table: `departments` (per hospital)  | ✅     | unique (hospital_id, name/code)                                  |
+| Zod schemas                          | ✅     | code uppercased; strict update schema rejects unknown fields     |
+| Service                              | ✅     | name (case-insensitive) + code unique per hospital; hospital must be active to create or reactivate |
+| Controller + routes: `/api/v1/hospitals/:hospitalId/departments` | ✅ | list (search, active, pages), get, create, patch, delete = deactivate |
+| Tests                                | ✅     | 23 Vitest tests incl. cross-hospital isolation                   |
 | Frontend                             | ⬜     |                                                                  |
 
 ## Panel 3 — Staff & Access
 
 | Layer                                                                                                                           | Status | Notes                                                        |
 | ------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------ |
-| Tables: `users`, `memberships`, `roles`, `permissions`, `role_permissions`, `membership_roles`, `refresh_sessions`, `employees` | ✅     | custom roles per hospital; CHECK: department requires branch |
-| Seed default permissions + roles | ✅ | 13 permissions in code; 5 default roles copied per hospital in a transaction; 8 tests |
+| Tables: `users`, `memberships`, `roles`, `permissions`, `role_permissions`, `membership_roles`, `refresh_sessions`, `employees` | ✅     | custom roles per hospital; employee department FK scoped by hospital |
+| Seed default permissions + roles | ✅ | 11 permissions in code; 5 default roles copied per hospital in a transaction; 8 tests |
 | Auth (login, refresh, logout, me)                                                                                               | ⬜     | JWT + Argon2id libraries not chosen yet                      |
 | RBAC middleware                                                                                                                 | ⬜     |                                                              |
 | Controller + routes: `/roles`, `/permissions` | ✅ | role CRUD + PUT permissions; system role protected; 28 tests |
@@ -61,7 +60,7 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 
 | Layer                                   | Status | Notes                                                 |
 | --------------------------------------- | ------ | ----------------------------------------------------- |
-| Tables: `doctors`, `doctor_departments` | ✅     | doctor = employee + profile; can work across branches |
+| Tables: `doctors`, `doctor_departments` | ✅     | doctor = employee + profile; can work in several departments |
 | Zod schemas                             | ⬜     |                                                       |
 | Service                                 | ⬜     |                                                       |
 | Controller + routes: `/doctors`         | ⬜     |                                                       |
@@ -110,3 +109,13 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
   roles in the same transaction; dev DB backfilled (CCH, GVH). `npm test`: 78/78 passing.
 - Role CRUD on `feat/role-crud`: GET /permissions, roles CRUD, PUT /roles/:id/permissions;
   hospital_admin cannot be deactivated or change permissions. `npm test`: 106/106 passing.
+
+### 2026-12-19
+
+- Removed hospital branches on `refactor/department-remove-branches`: one hospital, departments directly under it.
+- Migration `remove_branches`: drops `branches`, `departments.branch_id`, `employees.branch_id`;
+  department name/code now unique per hospital; deletes `branches:read/write` permissions from all roles.
+- Deleted `src/modules/branches/` and `tests/branches.test.ts`; departments no longer take `branchId`.
+- Department create/reactivate now requires an active hospital (409).
+- Added a "Keeping docs in sync" rule to CLAUDE.md.
+- `npm run typecheck` clean. `npm test`: 80/80 passing (21 hospital, 23 department, 28 roles, 8 seed).

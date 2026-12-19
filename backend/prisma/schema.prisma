@@ -7,7 +7,7 @@ datasource db {
   provider = "postgresql"
 }
 
-// ─── Panel 1: Hospital & Branch ─────────────────────────────────────────────
+// ─── Panel 1: Hospital ──────────────────────────────────────────────────────
 
 model Hospital {
   id        Int      @id @default(autoincrement())
@@ -21,7 +21,6 @@ model Hospital {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  branches          Branch[]
   departments       Department[]
   memberships       Membership[]
   roles             Role[]
@@ -34,32 +33,11 @@ model Hospital {
   @@map("hospitals")
 }
 
-model Branch {
-  id         Int      @id @default(autoincrement())
-  hospitalId Int      @map("hospital_id")
-  name       String
-  code       String
-  address    String?
-  phone      String?
-  active     Boolean  @default(true)
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  hospital    Hospital     @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
-  departments Department[]
-  employees   Employee[]
-
-  @@unique([hospitalId, code])
-  @@unique([id, hospitalId])
-  @@map("branches")
-}
-
-// ─── Panel 2: Department (belongs to a branch) ──────────────────────────────
+// ─── Panel 2: Department (belongs to the hospital) ──────────────────────────
 
 model Department {
   id          Int      @id @default(autoincrement())
   hospitalId  Int      @map("hospital_id")
-  branchId    Int      @map("branch_id")
   name        String
   code        String
   description String?
@@ -68,16 +46,12 @@ model Department {
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital          Hospital           @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
-  // Composite FK: the branch must belong to the same hospital.
-  branch            Branch             @relation(fields: [branchId, hospitalId], references: [id, hospitalId], onDelete: Restrict)
   employees         Employee[]
   doctorDepartments DoctorDepartment[]
 
-  @@unique([branchId, name])
-  @@unique([branchId, code])
+  @@unique([hospitalId, name])
+  @@unique([hospitalId, code])
   @@unique([id, hospitalId])
-  @@unique([id, branchId])
-  @@index([hospitalId])
   @@map("departments")
 }
 
@@ -196,7 +170,6 @@ model Employee {
   hospitalId   Int      @map("hospital_id")
   userId       Int?     @map("user_id")
   employeeCode String   @map("employee_code")
-  branchId     Int?     @map("branch_id")
   departmentId Int?     @map("department_id")
   designation  String
   joinedOn     DateTime @map("joined_on") @db.Date
@@ -206,17 +179,15 @@ model Employee {
 
   hospital   Hospital    @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
   // Composite FKs: a login user must be a member of this hospital,
-  // the branch must belong to this hospital, the department to this branch.
+  // and the department must belong to this hospital.
   membership Membership? @relation(fields: [userId, hospitalId], references: [userId, hospitalId], onDelete: Restrict)
-  branch     Branch?     @relation(fields: [branchId, hospitalId], references: [id, hospitalId], onDelete: Restrict)
-  department Department? @relation(fields: [departmentId, branchId], references: [id, branchId], onDelete: Restrict)
+  department Department? @relation(fields: [departmentId, hospitalId], references: [id, hospitalId], onDelete: Restrict)
   doctor     Doctor?
 
   @@unique([hospitalId, employeeCode])
   @@unique([userId, hospitalId])
   @@unique([id, hospitalId])
-  @@index([branchId, hospitalId])
-  @@index([departmentId, branchId])
+  @@index([departmentId, hospitalId])
   @@map("employees")
 }
 

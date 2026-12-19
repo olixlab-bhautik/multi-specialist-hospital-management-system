@@ -80,7 +80,7 @@ npm run db:deploy
 | Production build → `dist/` | `npm run build` |
 | Run all tests once (uses `hospital_test` DB) | `npm test` |
 | Tests in watch mode | `npm run test:watch` |
-| Run one test file | `npx vitest run tests/branches.test.ts` |
+| Run one test file | `npx vitest run tests/departments.test.ts` |
 | Run production build | `npm start` |
 | Stop dev server | `Ctrl + C` |
 
@@ -102,7 +102,7 @@ ss -ltn | grep -E ':4100|:5433'            # are the ports listening?
 | `Environment variable not found: DATABASE_URL` | Missing `backend/.env`: copy from `.env.example` |
 | Prisma says "update available" (8.0 RC) | Ignore; project is pinned to Prisma 7.10.1 |
 
-## API quick test (hospitals, branches, departments, roles)
+## API quick test (hospitals, departments, roles)
 
 ```bash
 B=http://localhost:4100/api/v1/hospitals
@@ -116,18 +116,9 @@ curl -s -X PATCH $B/1 -H 'content-type: application/json' -d '{"active":true}'  
 ```
 
 ```bash
-H=http://localhost:4100/api/v1/hospitals/1/branches
-curl -s -X POST $H -H 'content-type: application/json' -d '{"name":"Main Campus","code":"MAIN"}'
-curl -s "$H?search=main&active=true"
-curl -s $H/1
-curl -s -X PATCH $H/1 -H 'content-type: application/json' -d '{"address":"1 Synthetic Road"}'
-curl -s -X DELETE $H/1        # 409 while the branch has active departments
-```
-
-```bash
 D=http://localhost:4100/api/v1/hospitals/1/departments
-curl -s -X POST $D -H 'content-type: application/json' -d '{"branchId":1,"name":"Cardiology","code":"CARD"}'
-curl -s "$D?branchId=1&search=card&active=true"
+curl -s -X POST $D -H 'content-type: application/json' -d '{"name":"Cardiology","code":"CARD"}'
+curl -s "$D?search=card&active=true"
 curl -s $D/1
 curl -s -X PATCH $D/1 -H 'content-type: application/json' -d '{"description":"Heart care"}'
 curl -s -X DELETE $D/1        # deactivates

@@ -8,7 +8,8 @@ This is a synthetic-data learning project, not a production clinical system.
 ## Working approach
 - Implement one small feature at a time; never scaffold the entire system at once.
 - Start with health API, then database-backed CRUD in foreign-key order: parent tables before
-  children (hospitals → branches → departments → roles → staff → doctors).
+  children (hospitals → departments → roles → staff → doctors).
+- One hospital with departments directly under it; there is no hospital `branches` table.
 - Before coding, explain the JavaScript/TypeScript concepts, files affected and proposed flow.
 - Prefer readable beginner-friendly code over clever abstractions.
 - Explain unfamiliar syntax and why each dependency is necessary.
@@ -52,7 +53,7 @@ This is a synthetic-data learning project, not a production clinical system.
 
 ## Git workflow
 - Follow BRANCH.md for Git branch names, commit messages and Pull Request rules.
-- "Branch" in Git context means a Git branch; the hospital `branches` table is a separate concept.
+- "Branch" always means a Git branch; the hospital has no branches.
 
 ## Verification commands
 Run from backend/ when configured:
@@ -67,6 +68,14 @@ npm test
 Dev tools (once approved): `npm install -D typescript vitest supertest eslint prettier`
 plus their `@types/*` packages where needed.
 Test success, invalid input, unauthorized access and relevant conflict cases.
+
+## Keeping docs in sync
+- Whenever a feature, table, endpoint, rule, command or dependency is added, changed or removed,
+  update every affected Markdown file in the same change: ARCHITECTURE.md, SYSTEM-DESIGN.md,
+  COMMANDS.md, BRANCH.md, HISTORY.md and this CLAUDE.md.
+- Search all `*.md` files for the old name before finishing, so no stale reference remains.
+- HISTORY.md: update the status tables and add a dated log entry; keep past log entries as written.
+- If a change alters how Claude should work on this project, update this file too.
 
 ## Completion report
 For each feature, summarize changed files, JavaScript/TypeScript concepts learned, API examples,

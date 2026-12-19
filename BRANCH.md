@@ -1,6 +1,6 @@
 # Git Branching Rules
 
-"Branch" here means a **Git/GitHub branch**, not a hospital branch.
+"Branch" here means a **Git/GitHub branch**. The hospital itself has no branches.
 
 ## Branch model
 
@@ -12,7 +12,7 @@
 ## Branch naming: `<type>/<panel>-<feature>`
 
 - **type** is one of: `feat`, `fix`, `test`, `docs`, `chore`, `refactor` (the same words as commit types).
-- **panel** is one of: `setup`, `hospital`, `branch`, `department`, `staff`, `auth`, `rbac`, `doctor`, `patient`, …
+- **panel** is one of: `setup`, `hospital`, `department`, `staff`, `auth`, `rbac`, `doctor`, `patient`, …
   For frontend work use `web-<panel>`.
 - **feature** is a short kebab-case description of the change.
 - Use lowercase letters, digits and hyphens only. No spaces, underscores or personal names.
@@ -22,11 +22,10 @@ Examples:
 ```text
 chore/setup-backend-skeleton
 feat/hospital-crud
-feat/branch-crud
 feat/department-crud
 feat/rbac-seed-roles
 feat/auth-login
-fix/branch-deactivate-check
+fix/department-reactivate-check
 test/hospital-pagination
 docs/commands-cheatsheet
 feat/web-department-panel
@@ -34,8 +33,8 @@ feat/web-department-panel
 
 ## Panel → branch roadmap
 
-- Panel 1, Hospital & Branch: `feat/hospital-crud`, `feat/branch-crud` → release `v0.1.0`
-- Panel 2, Department: `feat/department-crud` → `v0.2.0`
+- Panel 1, Hospital: `feat/hospital-crud` → release `v0.1.0`
+- Panel 2, Department: `feat/department-crud`, `refactor/department-remove-branches` → `v0.2.0`
 - Panel 3, Staff & Access: `feat/rbac-seed-roles`, `feat/role-crud`, `feat/staff-crud`, `feat/auth-login`,
   `feat/auth-rbac-middleware` → `v0.3.0`
 - Panel 4, Doctor: `feat/doctor-crud`, `feat/doctor-departments` → `v0.4.0`
@@ -43,8 +42,8 @@ feat/web-department-panel
 
 ## Commits
 
-- Use Conventional Commits with the subject at most 50 characters, e.g. `feat(branch): add branch CRUD endpoints`.
-- The scope is the panel name, e.g. `feat(hospital)`, `fix(branch)`, `docs(commands)`.
+- Use Conventional Commits with the subject at most 50 characters, e.g. `feat(department): add department CRUD`.
+- The scope is the panel name, e.g. `feat(hospital)`, `fix(department)`, `docs(commands)`.
 - Keep commits small, in this order: schema → service → controller/routes → tests → docs.
 - Never commit `.env`, credentials, `dist/`, `node_modules/` or the generated Prisma client (`src/generated/`).
 

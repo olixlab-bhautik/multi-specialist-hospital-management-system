@@ -63,8 +63,7 @@ hospital-management/
           hospital.controller.ts  # req/res, validation, status codes
           hospital.service.ts     # business rules + Prisma queries
           hospital.schema.ts      # Zod input schemas + inferred types
-        branches/               # same 4 files, nested under /hospitals/:hospitalId
-        departments/
+        departments/            # same 4 files, nested under /hospitals/:hospitalId
         roles/                  # permission catalogue, default role templates, role service
         auth/               # add when needed
         doctors/
