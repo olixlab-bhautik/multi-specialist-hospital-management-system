@@ -1,49 +1,145 @@
+import { Building2, KeyRound, ShieldCheck, type LucideIcon } from "lucide-react";
 import { Suspense } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/features/auth/current-user";
+import type { Membership } from "@/features/auth/types";
 
-export default function HomePage() {
+export default function DashboardPage() {
   return (
-    <div className="mx-auto max-w-4xl">
-      <h1 className="mb-4 text-2xl font-semibold">Your hospitals</h1>
-      <Suspense fallback={<MembershipsSkeleton />}>
-        <Memberships />
+    <div className="mx-auto flex max-w-5xl flex-col gap-6">
+      <Suspense fallback={<DashboardSkeleton />}>
+        <Dashboard />
       </Suspense>
     </div>
   );
 }
 
-async function Memberships() {
-  const { memberships } = await getCurrentUser();
-
-  if (memberships.length === 0) {
-    return (
-      <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-slate-500">
-        You are not an active member of any hospital yet. Ask a hospital admin to add you.
-      </p>
-    );
-  }
+async function Dashboard() {
+  const user = await getCurrentUser();
+  const { memberships } = user;
+  const roleCount = new Set(memberships.flatMap((m) => m.roles)).size;
+  const permissionCount = new Set(memberships.flatMap((m) => m.permissions)).size;
+  const firstName = user.fullName.split(/\s+/)[0];
 
   return (
-    <ul className="grid gap-4">
-      {memberships.map(({ hospital, roles, permissions }) => (
-        <li key={hospital.id} className="rounded-lg border border-slate-200 bg-white p-5">
-          <h2 className="text-lg font-medium">
-            {hospital.name} <span className="text-sm text-slate-400">{hospital.code}</span>
-          </h2>
-          <p className="mt-1 text-sm text-slate-600">Roles: {roles.join(", ") || "none"}</p>
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {permissions.map((permission) => (
-              <li key={permission} className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs">
-                {permission}
-              </li>
-            ))}
-          </ul>
-        </li>
-      ))}
-    </ul>
+    <>
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Welcome back, {firstName}</h1>
+        <p className="text-muted-foreground">Here is what you can access.</p>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard icon={Building2} label="Hospitals" value={memberships.length} />
+        <StatCard icon={ShieldCheck} label="Roles" value={roleCount} />
+        <StatCard icon={KeyRound} label="Permissions" value={permissionCount} />
+      </div>
+
+      {memberships.length === 0 ? (
+        <Card className="border-dashed">
+          <CardHeader>
+            <CardTitle>No hospital access yet</CardTitle>
+            <CardDescription>
+              You are not an active member of any hospital. Ask a hospital admin to add you.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      ) : (
+        <div className="grid gap-4">
+          {memberships.map((membership) => (
+            <HospitalCard key={membership.hospital.id} membership={membership} />
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
-function MembershipsSkeleton() {
-  return <div className="h-32 animate-pulse rounded-lg bg-slate-200" aria-label="Loading" />;
+function StatCard({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: number }) {
+  return (
+    <Card>
+      <CardContent className="flex items-center gap-4">
+        <span className="flex size-11 items-center justify-center rounded-xl bg-secondary text-secondary-foreground">
+          <Icon className="size-5" />
+        </span>
+        <div>
+          <p className="text-sm text-muted-foreground">{label}</p>
+          <p className="text-2xl font-semibold tabular-nums">{value}</p>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// "departments:read" + "departments:write" → { departments: ["read", "write"] }
+function groupPermissions(permissions: string[]): [string, string[]][] {
+  const groups = new Map<string, string[]>();
+  for (const permission of permissions) {
+    const [area = permission, level = ""] = permission.split(":");
+    groups.set(area, [...(groups.get(area) ?? []), level]);
+  }
+  return [...groups.entries()];
+}
+
+function HospitalCard({ membership }: { membership: Membership }) {
+  const { hospital, roles, permissions } = membership;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Building2 className="size-5 text-primary" />
+          {hospital.name}
+          <Badge variant="outline" className="font-mono">
+            {hospital.code}
+          </Badge>
+        </CardTitle>
+        <CardDescription className="flex flex-wrap items-center gap-1.5">
+          Roles:
+          {roles.length === 0 ? (
+            <span>none</span>
+          ) : (
+            roles.map((role) => <Badge key={role}>{role.replaceAll("_", " ")}</Badge>)
+          )}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {groupPermissions(permissions).map(([area, levels]) => (
+            <div
+              key={area}
+              className="flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2"
+            >
+              <span className="text-sm font-medium capitalize">{area}</span>
+              <span className="flex gap-1">
+                {levels.map((level) => (
+                  <Badge key={level} variant={level === "write" ? "default" : "secondary"}>
+                    {level}
+                  </Badge>
+                ))}
+              </span>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="flex flex-col gap-6" aria-label="Loading dashboard">
+      <div className="space-y-2">
+        <Skeleton className="h-7 w-64" />
+        <Skeleton className="h-4 w-48" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {[0, 1, 2].map((key) => (
+          <Skeleton key={key} className="h-24 rounded-xl" />
+        ))}
+      </div>
+      <Skeleton className="h-48 rounded-xl" />
+    </div>
+  );
 }

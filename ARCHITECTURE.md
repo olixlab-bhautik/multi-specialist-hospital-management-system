@@ -11,7 +11,7 @@
 
 | Layer      | Technology                                              |
 | ---------- | ------------------------------------------------------- |
-| Frontend   | Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS 4, ESLint |
+| Frontend   | Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS 4, shadcn/ui (Base UI, lucide icons), ESLint |
 | Backend    | Node.js 24 LTS, Express 5, TypeScript 7, tsx (dev)      |
 | Packages   | npm, package.json, package-lock.json                    |
 | Validation | Zod (request bodies, params, query, environment config) |
@@ -55,11 +55,16 @@ hospital-management/
         (app)/              # signed-in area: layout with user menu, pages, error.tsx
       features/
         auth/               # login/logout Server Actions, getCurrentUser(), login form, user menu
-      components/           # shared UI pieces (add when a second feature needs them)
+      components/
+        ui/                 # shadcn/ui components (added with `npx shadcn add`; edit freely)
+        app-sidebar.tsx     # signed-in navigation sidebar
+      hooks/                # use-mobile.ts (sidebar switches to a sheet below 768px)
       lib/
         api.ts              # server-side fetch to the Express API (ApiError on failures)
         session.ts          # HttpOnly token cookies: save, clear, read
         session-cookies.ts  # cookie names shared with proxy.ts
+        utils.ts            # cn() class merging used by shadcn components
+    components.json         # shadcn/ui config (style base-nova, CSS variables)
     .env.example            # API_URL (server-only; copy to .env.local)
     AGENTS.md               # written by Next.js: read node_modules/next/dist/docs before coding
   backend/

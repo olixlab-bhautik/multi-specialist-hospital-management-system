@@ -1,6 +1,11 @@
 "use client";
 
+import { CircleAlert, LoaderCircle } from "lucide-react";
 import { useActionState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { login } from "./actions";
 
 export function LoginForm() {
@@ -8,40 +13,43 @@ export function LoginForm() {
   const [state, formAction, pending] = useActionState(login, {});
 
   return (
-    <form action={formAction} className="flex flex-col gap-4" noValidate>
-      <label className="flex flex-col gap-1 text-sm font-medium">
-        Email
-        <input
-          name="email"
-          type="email"
-          autoComplete="username"
-          required
-          defaultValue={state.email}
-          className="rounded-md border border-slate-300 px-3 py-2 font-normal focus:border-sky-600 focus:outline-none"
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-sm font-medium">
-        Password
-        <input
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          className="rounded-md border border-slate-300 px-3 py-2 font-normal focus:border-sky-600 focus:outline-none"
-        />
-      </label>
-      {state.error && (
-        <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-          {state.error}
-        </p>
-      )}
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded-md bg-sky-700 px-4 py-2 font-medium text-white hover:bg-sky-800 disabled:opacity-60"
-      >
-        {pending ? "Signing in…" : "Sign in"}
-      </button>
+    <form action={formAction} noValidate>
+      <FieldGroup>
+        <Field data-invalid={state.error ? true : undefined}>
+          <FieldLabel htmlFor="email">Email</FieldLabel>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="username"
+            placeholder="you@hospital.example"
+            required
+            defaultValue={state.email}
+            aria-invalid={state.error ? true : undefined}
+          />
+        </Field>
+        <Field data-invalid={state.error ? true : undefined}>
+          <FieldLabel htmlFor="password">Password</FieldLabel>
+          <Input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            aria-invalid={state.error ? true : undefined}
+          />
+        </Field>
+        {state.error && (
+          <Alert variant="destructive">
+            <CircleAlert />
+            <AlertDescription>{state.error}</AlertDescription>
+          </Alert>
+        )}
+        <Button type="submit" size="lg" disabled={pending} className="w-full">
+          {pending && <LoaderCircle className="animate-spin" />}
+          {pending ? "Signing in…" : "Sign in"}
+        </Button>
+      </FieldGroup>
     </form>
   );
 }

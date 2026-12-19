@@ -20,6 +20,7 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 | Lint / format (ESLint, Prettier) | ⬜ | ask first |
 | Frontend: Next.js 16 + Tailwind 4 in `frontend/` | ✅ | `chore/web-setup`; API_URL server-only; port 3100 |
 | Frontend: login, logout, token refresh (BFF cookies) | ✅ | `feat/web-auth`; tested in the browser |
+| Frontend: shadcn/ui with green theme, sidebar layout | ✅ | `feat/web-ui-shadcn`; tested in the browser |
 
 ---
 
@@ -143,3 +144,8 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
   `/session/refresh` Route Handler, signed-in home page listing hospitals, roles and permissions.
   Checked in the browser: wrong password error, sign-in, dashboard, logout; refresh rotation and reuse with curl.
   `npm run lint`, `npm run typecheck` and `npm run build` pass. No automated frontend tests yet.
+- UI on `feat/web-ui-shadcn`: shadcn/ui 4 (base-nova style, Base UI primitives, lucide icons, `cn`,
+  `class-variance-authority`, `tw-animate-css`). Green theme in `globals.css` CSS variables (light and dark),
+  split-screen login, collapsible dark-green sidebar with user menu, dashboard stat cards and permission groups.
+  `use-mobile.ts` rewritten with `useSyncExternalStore` to pass the React hooks lint rule.
+  Checked in the browser: login, dashboard, user menu, sidebar collapse, logout, wrong-password error.
