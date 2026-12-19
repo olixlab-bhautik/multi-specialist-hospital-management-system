@@ -93,7 +93,7 @@ describe("requirePermission", () => {
     await prisma.role.updateMany({ where: { key: "hospital_admin" }, data: { active: true } });
 
     await prisma.user.updateMany({ data: { active: false } });
-    expect((await admin.get(path)).status).toBe(403);
+    expect((await admin.get(path)).status).toBe(401);
   });
 
   it("follows role permission changes at once", async () => {

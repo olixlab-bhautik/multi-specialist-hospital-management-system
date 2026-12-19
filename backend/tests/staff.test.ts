@@ -80,6 +80,38 @@ afterAll(async () => {
 });
 
 describe("POST /hospitals/:hospitalId/staff", () => {
+  it("assigns an available code when omitted and saves it on the employee and audit event", async () => {
+    expect((await createStaff(hospitalA, nurse)).status).toBe(201);
+    expect((await createStaff(hospitalA, { ...nurse, employeeCode: "EMP-003" })).status).toBe(201);
+
+    const first = await createStaff(hospitalA, { ...nurse, employeeCode: undefined });
+    const second = await createStaff(hospitalA, { ...nurse, employeeCode: undefined });
+
+    expect(first.status).toBe(201);
+    expect(first.body.employeeCode).toBe("EMP-002");
+    expect(second.status).toBe(201);
+    expect(second.body.employeeCode).toBe("EMP-004");
+    const staff = await prisma.employee.findUniqueOrThrow({ where: { id: first.body.id } });
+    expect(staff.employeeCode).toBe("EMP-002");
+    const event = await prisma.auditEvent.findFirstOrThrow({
+      where: { hospitalId: hospitalA, resourceId: String(first.body.id), action: "staff.create" },
+    });
+    expect(event.details).toMatchObject({ employeeCode: "EMP-002" });
+  });
+
+  it("assigns distinct codes to concurrent staff requests and uses a separate sequence per hospital", async () => {
+    const input = { ...nurse, employeeCode: undefined };
+    const results = await Promise.all(
+      Array.from({ length: 3 }, () => createStaff(hospitalA, input)),
+    );
+
+    expect(results.map((res) => res.status)).toEqual([201, 201, 201]);
+    expect(results.map((res) => res.body.employeeCode).sort()).toEqual(["EMP-001", "EMP-002", "EMP-003"]);
+    const other = await createStaff(hospitalB, input);
+    expect(other.status).toBe(201);
+    expect(other.body.employeeCode).toBe("EMP-001");
+  });
+
   it("creates staff without a login", async () => {
     const res = await createStaff(hospitalA, { ...nurse, departmentId: cardiology });
 

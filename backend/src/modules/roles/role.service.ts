@@ -1,6 +1,7 @@
 import type { Prisma } from "../../generated/prisma/client.js";
 import { ConflictError, NotFoundError } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
+import { lockHospitalAccess, requireDelegablePermissions } from "../auth/auth.service.js";
 import { recordAudit } from "../audit/audit.service.js";
 import { getHospital } from "../hospitals/hospital.service.js";
 import { DEFAULT_ROLES, PERMISSIONS, type PermissionKey } from "./role.defaults.js";
@@ -152,8 +153,8 @@ export async function listRoles(hospitalId: number, query: ListRolesQuery): Prom
   };
 }
 
-export async function getRole(hospitalId: number, id: number): Promise<RoleDto> {
-  const row = await prisma.role.findUnique({
+export async function getRole(hospitalId: number, id: number, db: Db = prisma): Promise<RoleDto> {
+  const row = await db.role.findUnique({
     where: { id_hospitalId: { id, hospitalId } },
     select: roleSelect,
   });
@@ -188,6 +189,8 @@ export async function createRole(
   }
 
   const row = await prisma.$transaction(async (tx) => {
+    await lockHospitalAccess(tx, hospitalId, actorUserId, "roles:write");
+    await requireDelegablePermissions(actorUserId, hospitalId, input.permissions, tx);
     const created = await tx.role.create({
       data: {
         hospitalId,
@@ -217,11 +220,13 @@ export async function updateRole(
   input: UpdateRoleInput,
   actorUserId: number,
 ): Promise<RoleDto> {
-  const role = await getRole(hospitalId, id);
-  if (input.active === false) {
-    assertNotSystem(role, "deactivated");
-  }
   const row = await prisma.$transaction(async (tx) => {
+    await lockHospitalAccess(tx, hospitalId, actorUserId, "roles:write");
+    const role = await getRole(hospitalId, id, tx);
+    if (input.active === false) assertNotSystem(role, "deactivated");
+    if (input.active !== undefined) {
+      await requireDelegablePermissions(actorUserId, hospitalId, role.permissions, tx);
+    }
     const updated = await tx.role.update({
       where: { id_hospitalId: { id, hospitalId } },
       data: input,
@@ -247,11 +252,12 @@ export async function setRolePermissions(
   input: SetRolePermissionsInput,
   actorUserId: number,
 ): Promise<RoleDto> {
-  const role = await getRole(hospitalId, id);
-  assertNotSystem(role, "given different permissions");
-
   // Delete + insert in one transaction, so the role is never left half-updated.
   const row = await prisma.$transaction(async (tx) => {
+    await lockHospitalAccess(tx, hospitalId, actorUserId, "roles:write");
+    const role = await getRole(hospitalId, id, tx);
+    assertNotSystem(role, "given different permissions");
+    await requireDelegablePermissions(actorUserId, hospitalId, [...role.permissions, ...input.permissions], tx);
     await tx.rolePermission.deleteMany({ where: { roleId: id } });
     const rows = await permissionRowsFor(tx, input.permissions);
     await tx.rolePermission.createMany({

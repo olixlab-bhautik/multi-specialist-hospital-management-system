@@ -11,6 +11,8 @@ export const PERMISSIONS = [
   { key: "staff:write", description: "Create, edit and deactivate staff and assign roles" },
   { key: "doctors:read", description: "View doctors" },
   { key: "doctors:write", description: "Create, edit and deactivate doctors" },
+  { key: "patients:read", description: "View patient registrations" },
+  { key: "patients:write", description: "Register patients and edit patient details" },
   { key: "audit:read", description: "View audit events" },
 ] as const;
 
@@ -55,7 +57,7 @@ export const DEFAULT_ROLES: RoleTemplate[] = [
     name: "Receptionist",
     description: "Front desk: registration and bookings",
     isSystem: false,
-    permissions: ["departments:read", "doctors:read", "staff:read"],
+    permissions: ["departments:read", "doctors:read", "staff:read", "patients:read", "patients:write"],
   },
   {
     key: "accountant",

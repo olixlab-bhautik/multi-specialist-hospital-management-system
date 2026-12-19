@@ -2,6 +2,7 @@ import bcrypt from "bcrypt";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { ConflictError, NotFoundError } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
+import { lockAccount, lockHospitalAccess, requireDelegablePermissions } from "../auth/auth.service.js";
 import { recordAudit } from "../audit/audit.service.js";
 import { getDepartment } from "../departments/department.service.js";
 import { getHospital } from "../hospitals/hospital.service.js";
@@ -117,8 +118,8 @@ export async function listStaff(hospitalId: number, query: ListStaffQuery): Prom
   };
 }
 
-export async function getStaff(hospitalId: number, id: number): Promise<StaffDto> {
-  const row = await prisma.employee.findUnique({
+export async function getStaff(hospitalId: number, id: number, db: Prisma.TransactionClient = prisma): Promise<StaffDto> {
+  const row = await db.employee.findUnique({
     where: { id_hospitalId: { id, hospitalId } },
     select: staffSelect,
   });
@@ -143,16 +144,34 @@ async function assertDepartmentActive(hospitalId: number, departmentId: number):
 }
 
 async function assertEmployeeCodeAvailable(
+  tx: Prisma.TransactionClient,
   hospitalId: number,
   employeeCode: string,
   exceptId?: number,
 ): Promise<void> {
-  const existing = await prisma.employee.findUnique({
+  const existing = await tx.employee.findUnique({
     where: { hospitalId_employeeCode: { hospitalId, employeeCode } },
     select: { id: true },
   });
   if (existing && existing.id !== exceptId) {
     throw new ConflictError(`Employee code ${employeeCode} is already in use in this hospital`);
+  }
+}
+
+async function generateEmployeeCode(tx: Prisma.TransactionClient, hospitalId: number): Promise<string> {
+  // Staff writes hold the hospital lock. Skip codes assigned manually and commit the counter with the new employee.
+  while (true) {
+    const { employeeSequence } = await tx.hospital.update({
+      where: { id: hospitalId },
+      data: { employeeSequence: { increment: 1 } },
+      select: { employeeSequence: true },
+    });
+    const code = `EMP-${String(employeeSequence).padStart(3, "0")}`;
+    const existing = await tx.employee.findUnique({
+      where: { hospitalId_employeeCode: { hospitalId, employeeCode: code } },
+      select: { id: true },
+    });
+    if (!existing) return code;
   }
 }
 
@@ -167,8 +186,9 @@ async function assertEmailAvailable(email: string): Promise<void> {
 async function getAssignableRoles(
   hospitalId: number,
   roleIds: number[],
+  db: Prisma.TransactionClient,
 ): Promise<{ id: number; key: string; active: boolean }[]> {
-  const roles = await prisma.role.findMany({
+  const roles = await db.role.findMany({
     where: { hospitalId, id: { in: roleIds } },
     select: { id: true, key: true, active: true },
   });
@@ -183,13 +203,24 @@ async function getAssignableRoles(
   return roles;
 }
 
+async function checkRoleDelegation(
+  tx: Prisma.TransactionClient, hospitalId: number, actorUserId: number, roleIds: number[],
+): Promise<void> {
+  if (roleIds.length === 0) return;
+  const rows = await tx.rolePermission.findMany({
+    where: { role: { hospitalId, id: { in: roleIds } } },
+    select: { permission: { select: { key: true } } },
+  });
+  await requireDelegablePermissions(actorUserId, hospitalId, rows.map((r) => r.permission.key), tx);
+}
+
 // The hospital must always keep at least one active member holding hospital_admin.
-async function assertAnotherAdminExists(hospitalId: number, userId: number): Promise<void> {
-  const otherAdmins = await prisma.membershipRole.count({
+async function assertAnotherAdminExists(tx: Prisma.TransactionClient, hospitalId: number, userId: number): Promise<void> {
+  const otherAdmins = await tx.membershipRole.count({
     where: {
       hospitalId,
-      role: { key: ADMIN_ROLE_KEY },
-      membership: { active: true, userId: { not: userId } },
+      role: { key: ADMIN_ROLE_KEY, active: true },
+      membership: { active: true, userId: { not: userId }, user: { active: true } },
     },
   });
   if (otherAdmins === 0) {
@@ -209,13 +240,11 @@ export async function createStaff(
   actorUserId: number,
 ): Promise<StaffDto> {
   await assertHospitalActive(hospitalId);
-  await assertEmployeeCodeAvailable(hospitalId, input.employeeCode);
   if (input.departmentId) {
     await assertDepartmentActive(hospitalId, input.departmentId);
   }
-  await getAssignableRoles(hospitalId, input.roleIds);
 
-  const { login, roleIds, ...employee } = input;
+  const { login, roleIds, employeeCode: requestedCode, ...employee } = input;
   let passwordHash: string | null = null;
   if (login) {
     await assertEmailAvailable(login.email);
@@ -226,6 +255,11 @@ export async function createStaff(
 
   // user → membership → membership_roles → employee: all rows are created, or none.
   const id = await prisma.$transaction(async (tx) => {
+    await lockHospitalAccess(tx, hospitalId, actorUserId, "staff:write");
+    await getAssignableRoles(hospitalId, roleIds, tx);
+    await checkRoleDelegation(tx, hospitalId, actorUserId, roleIds);
+    const employeeCode = requestedCode ?? (await generateEmployeeCode(tx, hospitalId));
+    if (requestedCode !== undefined) await assertEmployeeCodeAvailable(tx, hospitalId, employeeCode);
     let userId: number | null = null;
     if (login && passwordHash) {
       const user = await tx.user.create({
@@ -242,7 +276,7 @@ export async function createStaff(
       userId = user.id;
     }
     const created = await tx.employee.create({
-      data: { ...employee, hospitalId, userId },
+      data: { ...employee, employeeCode, hospitalId, userId },
       select: { id: true },
     });
     await recordAudit(tx, {
@@ -251,7 +285,7 @@ export async function createStaff(
       action: "staff.create",
       resourceType: "staff",
       resourceId: created.id,
-      details: { employeeCode: employee.employeeCode, withLogin: userId !== null, roleIds },
+      details: { employeeCode, withLogin: userId !== null, roleIds },
     });
     return created.id;
   });
@@ -266,20 +300,22 @@ export async function updateStaff(
   actorUserId: number,
 ): Promise<StaffDto> {
   const staff = await getStaff(hospitalId, id);
-  if (input.employeeCode) {
-    await assertEmployeeCodeAvailable(hospitalId, input.employeeCode, id);
-  }
   if (input.departmentId && input.departmentId !== staff.department?.id) {
     await assertDepartmentActive(hospitalId, input.departmentId);
   }
-  if (input.active === false && isActiveAdmin(staff)) {
-    await assertAnotherAdminExists(hospitalId, staff.login.userId);
-  }
-  if (input.active === true && !staff.active) {
-    await assertHospitalActive(hospitalId);
-  }
+  if (input.active === true && !staff.active) await assertHospitalActive(hospitalId);
 
   await prisma.$transaction(async (tx) => {
+    await lockHospitalAccess(tx, hospitalId, actorUserId, "staff:write");
+    const current = await getStaff(hospitalId, id, tx);
+    if (input.employeeCode) await assertEmployeeCodeAvailable(tx, hospitalId, input.employeeCode, id);
+    if (current.login && (input.active !== undefined || input.fullName !== undefined)) {
+      await checkRoleDelegation(tx, hospitalId, actorUserId, current.roles.map((role) => role.id));
+      await lockAccount(tx, current.login.userId);
+    }
+    if (input.active === false && isActiveAdmin(current)) {
+      await assertAnotherAdminExists(tx, hospitalId, current.login.userId);
+    }
     await tx.employee.update({ where: { id_hospitalId: { id, hospitalId } }, data: input });
     await recordAudit(tx, {
       hospitalId,
@@ -293,18 +329,24 @@ export async function updateStaff(
       // An inactive employee cannot stay bookable as a doctor.
       await tx.doctor.updateMany({ where: { employeeId: id, hospitalId }, data: { active: false } });
     }
-    if (!staff.login) {
+    if (!current.login) {
       return;
     }
     // Keep the login in step with the staff record: an inactive employee cannot sign in.
     if (input.active !== undefined) {
       await tx.membership.update({
-        where: { userId_hospitalId: { userId: staff.login.userId, hospitalId } },
+        where: { userId_hospitalId: { userId: current.login.userId, hospitalId } },
         data: { active: input.active },
       });
     }
+    if (input.active === false &&
+        !(await tx.membership.count({ where: { userId: current.login.userId, active: true } }))) {
+      await tx.refreshSession.updateMany({
+        where: { userId: current.login.userId, revokedAt: null }, data: { revokedAt: new Date() },
+      });
+    }
     if (input.fullName) {
-      await tx.user.update({ where: { id: staff.login.userId }, data: { fullName: input.fullName } });
+      await tx.user.update({ where: { id: current.login.userId }, data: { fullName: input.fullName } });
     }
   });
 
@@ -326,19 +368,18 @@ export async function setStaffRoles(
   input: SetStaffRolesInput,
   actorUserId: number,
 ): Promise<StaffDto> {
-  const staff = await getStaff(hospitalId, id);
-  if (!staff.login) {
-    throw new ConflictError(`Staff ${id} has no login; roles can only be given to staff with a login`);
-  }
-  const roles = await getAssignableRoles(hospitalId, input.roleIds);
-  const keepsAdmin = roles.some((role) => role.key === ADMIN_ROLE_KEY);
-  if (!keepsAdmin && isActiveAdmin(staff)) {
-    await assertAnotherAdminExists(hospitalId, staff.login.userId);
-  }
-
-  const userId = staff.login.userId;
   // Delete + insert in one transaction, so the member is never left without their roles.
   await prisma.$transaction(async (tx) => {
+    await lockHospitalAccess(tx, hospitalId, actorUserId, "staff:write");
+    const staff = await getStaff(hospitalId, id, tx);
+    if (!staff.login) {
+      throw new ConflictError(`Staff ${id} has no login; roles can only be given to staff with a login`);
+    }
+    const roles = await getAssignableRoles(hospitalId, input.roleIds, tx);
+    await checkRoleDelegation(tx, hospitalId, actorUserId, [...staff.roles.map((role) => role.id), ...input.roleIds]);
+    const keepsAdmin = roles.some((role) => role.key === ADMIN_ROLE_KEY);
+    const userId = staff.login.userId;
+    if (!keepsAdmin && isActiveAdmin(staff)) await assertAnotherAdminExists(tx, hospitalId, userId);
     const membership = await tx.membership.findUniqueOrThrow({
       where: { userId_hospitalId: { userId, hospitalId } },
       select: { id: true },

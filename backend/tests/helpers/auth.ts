@@ -46,5 +46,8 @@ export async function authHeaderFor(
       data: { membershipId: membership.id, roleId: role.id, hospitalId },
     });
   }
-  return `Bearer ${signAccessToken(user.id)}`;
+  const session = await prisma.refreshSession.create({
+    data: { userId: user.id, tokenHash: `test-session-${userCounter}`, expiresAt: new Date(Date.now() + 900000) },
+  });
+  return `Bearer ${signAccessToken(user.id, session.id)}`;
 }
