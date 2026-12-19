@@ -3,8 +3,6 @@
 export const PERMISSIONS = [
   { key: "hospital:read", description: "View hospital profile" },
   { key: "hospital:write", description: "Edit hospital profile" },
-  { key: "branches:read", description: "View branches" },
-  { key: "branches:write", description: "Create, edit and deactivate branches" },
   { key: "departments:read", description: "View departments" },
   { key: "departments:write", description: "Create, edit and deactivate departments" },
   { key: "roles:read", description: "View roles and permissions" },
@@ -13,6 +11,8 @@ export const PERMISSIONS = [
   { key: "staff:write", description: "Create, edit and deactivate staff and assign roles" },
   { key: "doctors:read", description: "View doctors" },
   { key: "doctors:write", description: "Create, edit and deactivate doctors" },
+  { key: "patients:read", description: "View patient registrations" },
+  { key: "patients:write", description: "Register patients and edit patient details" },
   { key: "audit:read", description: "View audit events" },
 ] as const;
 
@@ -43,27 +43,27 @@ export const DEFAULT_ROLES: RoleTemplate[] = [
     name: "Doctor",
     description: "Clinical staff",
     isSystem: false,
-    permissions: ["branches:read", "departments:read", "doctors:read"],
+    permissions: ["departments:read", "doctors:read"],
   },
   {
     key: "nurse",
     name: "Nurse",
     description: "Nursing staff",
     isSystem: false,
-    permissions: ["branches:read", "departments:read", "doctors:read"],
+    permissions: ["departments:read", "doctors:read"],
   },
   {
     key: "receptionist",
     name: "Receptionist",
     description: "Front desk: registration and bookings",
     isSystem: false,
-    permissions: ["branches:read", "departments:read", "doctors:read", "staff:read"],
+    permissions: ["departments:read", "doctors:read", "staff:read", "patients:read", "patients:write"],
   },
   {
     key: "accountant",
     name: "Accountant",
     description: "Billing and payments",
     isSystem: false,
-    permissions: ["hospital:read", "branches:read", "departments:read"],
+    permissions: ["hospital:read", "departments:read"],
   },
 ];

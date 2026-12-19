@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "tests", "prisma/seed.ts", "vitest.config.ts", "prisma.config.ts"]
+  "include": ["src", "tests", "prisma/seed.ts", "prisma/create-admin.ts", "vitest.config.ts", "prisma.config.ts"]
 }

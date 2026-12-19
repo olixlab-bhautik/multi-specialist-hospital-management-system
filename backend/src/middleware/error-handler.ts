@@ -47,6 +47,11 @@ export function errorHandler(
     return;
   }
 
-  console.error(error);
+  if (error instanceof Error && "type" in error && error.type === "entity.too.large") {
+    res.status(413).json({ error: { code: "PAYLOAD_TOO_LARGE", message: "The request is too large" } });
+    return;
+  }
+  // Unexpected errors can contain SQL parameters and request values. Log only the class.
+  console.error("Unhandled API error:", error instanceof Error ? error.constructor.name : "Unknown");
   res.status(500).json({ error: { code: "INTERNAL_ERROR", message: "Something went wrong" } });
 }

@@ -10,14 +10,11 @@ const code = z
 const description = z.string().trim().max(1000).nullable();
 
 export const createDepartmentSchema = z.object({
-  branchId: z.number().int().positive(),
   name,
   code,
   description: description.optional(),
 });
 
-// strictObject rejects unknown keys, so sending `branchId` here fails with 422:
-// a department never moves to another branch (staff and doctors point at it).
 export const updateDepartmentSchema = z
   .strictObject({
     name: name.optional(),
@@ -38,7 +35,6 @@ export const departmentParamsSchema = hospitalScopeParamsSchema.extend({
 export const listDepartmentsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
-  branchId: id.optional(),
   search: z.string().trim().min(1).max(100).optional(),
   active: z
     .enum(["true", "false"])

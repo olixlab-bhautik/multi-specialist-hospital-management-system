@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { authUserId } from "../../middleware/auth.js";
 import {
   createHospitalSchema,
   hospitalIdParamsSchema,
@@ -11,7 +12,7 @@ import * as hospitalService from "./hospital.service.js";
 
 export async function listHospitals(req: Request, res: Response): Promise<void> {
   const query = listHospitalsQuerySchema.parse(req.query);
-  res.json(await hospitalService.listHospitals(query));
+  res.json(await hospitalService.listHospitals(authUserId(req), query));
 }
 
 export async function getHospital(req: Request, res: Response): Promise<void> {
@@ -21,7 +22,7 @@ export async function getHospital(req: Request, res: Response): Promise<void> {
 
 export async function createHospital(req: Request, res: Response): Promise<void> {
   const input = createHospitalSchema.parse(req.body);
-  res.status(201).json(await hospitalService.createHospital(input));
+  res.status(201).json(await hospitalService.createHospital(authUserId(req), input));
 }
 
 export async function updateHospital(req: Request, res: Response): Promise<void> {
