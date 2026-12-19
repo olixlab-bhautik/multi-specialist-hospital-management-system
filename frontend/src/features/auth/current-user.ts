@@ -21,3 +21,14 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
     throw error;
   }
 });
+
+// Layout errors sit outside the page error boundary. Keep the shell available during
+// an API outage so the page can display its retry control. Preserve Next.js redirects.
+export async function getNavigationUser(): Promise<CurrentUser | null> {
+  try {
+    return await getCurrentUser();
+  } catch (error) {
+    if (error instanceof ApiError) return null;
+    throw error;
+  }
+}

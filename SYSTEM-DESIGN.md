@@ -25,9 +25,19 @@
 - Patient portal and platform super admin: later phases.
 - Enforce permissions and hospital/record scope on the backend, deny by default.
 
+### Platform Super Admin display name
+
+- The platform Super Admin is a system-wide role. The existing `hospital_admin` role applies
+  to the hospital where it is assigned.
+- Display the exact name **Super Admin** wherever the platform Super Admin is identified in
+  the app, including dashboard greetings, account menus, profile headers and audit views.
+  Keep the full label in greetings and compact layouts.
+- Resolve the display name centrally using the server-confirmed platform role. Use the
+  account ID to attribute actions in audit records and keep permission checks server-side.
+
 ## Core data model
 
-### Starting tables (panels 1–4)
+### Implemented tables (panels 1–5)
 Names below are database names (snake_case); Prisma models use PascalCase/camelCase mapped to them.
 `?` = nullable. All tables use integer auto-increment ids and UTC `timestamptz` timestamps.
 
@@ -48,10 +58,13 @@ Panel 3 — Staff & Access
 - role_permissions(role_id, permission_id); primary key (role_id, permission_id).
 - membership_roles(membership_id, role_id, hospital_id); primary key (membership_id, role_id);
   membership and role must belong to the same hospital.
-- refresh_sessions(id, user_id, token_hash unique, expires_at, revoked_at?, created_at).
+- refresh_sessions(id, user_id, token_hash unique, family_id, expires_at, revoked_at?, rotated_at?, created_at).
 - employees(id, hospital_id, user_id?, employee_code, full_name, department_id?, designation,
   joined_on, active, created_at, updated_at); unique (hospital_id, employee_code), unique (hospital_id, user_id);
   department must belong to the employee's hospital. Staff without a login have user_id = null.
+- Each hospital has an employee code sequence. Staff creation assigns the next available
+  `EMP-001` style code in the same transaction as the employee and optional login. The sequence
+  starts after existing standard numeric codes and skips codes already assigned in that hospital.
 
 Panel 4 — Doctor (an employee with a doctor profile)
 - doctors(id, hospital_id, employee_id unique, registration_number, specialization, qualification?,
@@ -59,22 +72,37 @@ Panel 4 — Doctor (an employee with a doctor profile)
 - doctor_departments(doctor_id, department_id, hospital_id, is_primary); primary key (doctor_id, department_id).
   A doctor may work in several departments of the same hospital.
 
+Panel 5 — Patient registration
+- patients(id, hospital_id, patient_number, full_name, date_of_birth, phone?, created_by_user_id,
+  updated_by_user_id, created_at, updated_at). Patient numbers are unique within a hospital.
+  Registration increments the hospital's sequence and creates the record and audit event in one
+  transaction. Composite foreign keys link both actors to memberships in the same hospital.
+- Staff with access can search by patient number, name or phone and filter by registrar or
+  registration dates in the hospital's time zone. The profile shows the original registrar,
+  latest editor, staff codes where available, and the timestamps of both actions.
+
 Shared
 - audit_events(id, hospital_id, actor_user_id?, action, resource_type, resource_id, occurred_at, details json?).
 
 ### Role rules
 - Permissions are a fixed list checked by code; hospitals cannot invent permissions.
 - Permission catalogue (`src/modules/roles/role.defaults.ts`): hospital:read/write,
-  departments:read/write, roles:read/write, staff:read/write, doctors:read/write, audit:read.
+  departments:read/write, roles:read/write, staff:read/write, doctors:read/write,
+  patients:read/write and audit:read.
 - A new hospital receives a copy of default roles in the same transaction as the hospital insert;
   it may then edit, add or deactivate roles. `npm run db:seed` backfills missing roles.
   - hospital_admin (system): every permission.
   - doctor, nurse: departments, doctors (read).
-  - receptionist: departments, doctors, staff (read).
+  - receptionist: departments, doctors and staff (read), patients (read and write in new hospitals).
   - accountant: hospital, departments (read).
 - `is_system` roles (hospital_admin) cannot be deleted or lose permissions.
 - The last active hospital admin cannot be deactivated or lose the hospital_admin role (409).
 - Roles are given to staff through their membership, so only staff with a login can hold roles.
+- Grant only permissions the caller already holds in the hospital. The same rule applies to
+  role permission replacement, staff role assignment, and changes that activate or deactivate
+  those grants. Updating the name of login-enabled staff also checks the staff member's grants.
+- The patient migration grants patient access to the existing system hospital-admin roles.
+  Existing receptionists and custom roles receive access through the Roles panel.
 
 ### Integrity rules
 - Same-hospital links are enforced by composite foreign keys, e.g. (department_id, hospital_id) → departments(id, hospital_id).
@@ -84,7 +112,7 @@ Shared
 - Store timestamps in UTC; display hospital timezone; use Prisma `Decimal` for money, never JS `number`.
 
 ### Later tables
-- Patients: patients, patient_contacts, patient_allergies.
+- Patient extensions: patient_contacts, patient_allergies.
 - Scheduling: schedules, schedule_exceptions.
 - Appointments / OPD: appointments, queue_entries, encounters, clinical_notes, vitals.
 - Prescriptions: prescriptions, prescription_items.
@@ -110,6 +138,8 @@ Shared
   GET/PATCH/DELETE `/departments/{id}`. Unknown fields in PATCH are rejected (422).
 - Staff endpoints: GET `/staff?departmentId=&active=&search=`; POST `/staff` (optional `login: {email, password}`
   and `roleIds`); GET/PATCH/DELETE `/staff/{id}`; PUT `/staff/{id}/roles` (replaces the set).
+  Omit `employeeCode` on POST to generate it. Existing clients can supply a specific code,
+  and PATCH can update it subject to the same per-hospital uniqueness rule.
   Deactivating staff also deactivates their membership; `joinedOn` is a `YYYY-MM-DD` date.
 - Role endpoints: GET/POST `/roles`; GET/PATCH/DELETE `/roles/{id}`; PUT `/roles/{id}/permissions` (replaces the set).
   Role `key` is immutable; responses list permission keys and `memberCount`.
@@ -119,17 +149,24 @@ Shared
   (replaces the set; exactly one primary). `employeeId` is immutable; `consultationFee` is a decimal string
   such as "500.00". Staff must be active to get or regain a doctor profile; deactivating staff also
   deactivates their doctor profile.
+- Patient endpoints use GET/POST `/patients`, GET/PATCH `/patients/{id}` and GET
+  `/patients/registrars`. Lists accept `page`, `pageSize`, `search`, `createdByUserId`,
+  `registeredFrom` and `registeredTo`. The create and update bodies accept the person's name,
+  date of birth and phone. The server sets both actor IDs and the patient number.
 - Audit events: GET `/audit-events?action=&resourceType=&resourceId=&actorUserId=` (read-only, newest first).
   Written in the same transaction as the change: `staff.create|update|deactivate|set_roles`,
-  `role.create|update|deactivate|set_permissions`, `doctor.create|update|deactivate|set_departments`.
+  `role.create|update|deactivate|set_permissions`, `doctor.create|update|deactivate|set_departments`,
+  and `patient.create|update`.
   Details hold ids and changed field names only, never passwords, tokens or clinical content.
 - DELETE on master records deactivates (active = false); it never removes rows.
 - Auth endpoints: POST `/auth/login`, `/auth/refresh`, `/auth/logout`; GET `/auth/me`.
-  Access token: JWT HS256, 15 minutes, sent as `Authorization: Bearer <token>`.
-  Refresh token: 32 random bytes, 7 days, stored as a SHA-256 hash in refresh_sessions, rotated on every
-  refresh; reusing a rotated token revokes all of the user's sessions. Login needs an active user and at least
-  one active membership; wrong email and wrong password give the same 401.
-- Resources: `/doctors`, `/patients`, `/appointments`, `/encounters`, `/admissions`.
+  Access tokens are valid for up to 15 minutes and require the referenced session and account
+  to remain active. Logout revokes the current session family. Refresh replaces its session,
+  keeps the same family and ends the old access token. Reuse of a rotated token in a live
+  family revokes the user's sessions.
+- Login needs an active user and an active membership. Wrong email and wrong password give
+  the same 401. Deactivating a member's last login-enabled staff membership revokes their sessions.
+- Future resources include `/appointments`, `/encounters` and `/admissions`.
 - Explicit transition endpoints: `/appointments/{id}/check-in`, `/cancel`, `/complete`.
 - Use 201 for creation, 401/403 for auth failures, 404 for missing, 409 for conflicts, 422 for validation.
 - Return response schemas; never expose hashes or internal secrets.

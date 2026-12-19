@@ -1,4 +1,5 @@
-import { Building2, KeyRound, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Building2, KeyRound, ShieldCheck, type LucideIcon } from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -90,7 +91,10 @@ function HospitalCard({ membership }: { membership: Membership }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Building2 className="size-5 text-primary" />
-          {hospital.name}
+          <Link className="flex items-center gap-1 hover:underline" href={`/hospitals/${hospital.id}`}>
+            {hospital.name}
+            <ArrowUpRight className="size-4" />
+          </Link>
           <Badge variant="outline" className="font-mono">
             {hospital.code}
           </Badge>

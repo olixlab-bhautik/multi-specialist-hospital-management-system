@@ -1,40 +1,34 @@
-import { redirect } from "next/navigation";
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { ApiError, apiRequest } from "@/lib/api";
 import { clearSession, getRefreshToken, saveSession, type TokenPair } from "@/lib/session";
+import { mayRefreshSession, safeSessionDestination } from "@/lib/session-redirect";
 
-// Only same-site paths, so ?next=https://evil.example cannot turn this into an open redirect.
-function safeNextPath(value: string | null): string {
-  if (value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\")) {
-    return value;
-  }
-  return "/";
+const noStore = { "Cache-Control": "no-store" };
+
+function redirectOnCurrentOrigin(path: string): NextResponse {
+  // A relative Location preserves the browser's hostname behind a proxy.
+  return new NextResponse(null, { status: 303, headers: { ...noStore, Location: path } });
 }
 
-// Pages land here when the access cookie has expired. Cookies can be set in a Route Handler
-// (not while rendering a page), so the token rotation happens here.
-export async function GET(request: NextRequest): Promise<never> {
-  const next = safeNextPath(request.nextUrl.searchParams.get("next"));
-  const refreshToken = await getRefreshToken();
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  if (!mayRefreshSession(request.headers))
+    return new NextResponse(null, { status: 403, headers: noStore });
 
-  let refreshed = false;
+  const refreshToken = await getRefreshToken();
   if (refreshToken) {
     try {
-      await saveSession(
-        await apiRequest<TokenPair>("/auth/refresh", { method: "POST", body: { refreshToken } }),
-      );
-      refreshed = true;
+      const tokens = await apiRequest<TokenPair>("/auth/refresh", {
+        method: "POST",
+        body: { refreshToken },
+      });
+      await saveSession(tokens);
+      const next = safeSessionDestination(request.nextUrl.searchParams.get("next"));
+      return redirectOnCurrentOrigin(next);
     } catch (error) {
-      // 401: refresh token expired, revoked or reused, so sign in again. Anything else is a real error.
-      if (!(error instanceof ApiError && error.status === 401)) {
-        throw error;
-      }
+      if (!(error instanceof ApiError && (error.status === 401 || error.status === 403))) throw error;
     }
   }
 
-  if (!refreshed) {
-    await clearSession();
-    redirect("/login");
-  }
-  redirect(next);
+  await clearSession();
+  return redirectOnCurrentOrigin("/login");
 }

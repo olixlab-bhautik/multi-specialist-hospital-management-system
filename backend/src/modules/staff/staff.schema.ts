@@ -26,7 +26,7 @@ const roleIds = z
 export const createStaffSchema = z
   .object({
     fullName,
-    employeeCode,
+    employeeCode: employeeCode.optional(),
     designation,
     joinedOn,
     departmentId: departmentId.optional(),

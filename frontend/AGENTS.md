@@ -15,3 +15,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Page reload rule
+
+Use the shared **Reload page** control on every page. Follow the navigation rules in
+[`CLAUDE.md`](../CLAUDE.md#navigation-and-loading-data). Refresh the current route with
+`router.refresh()` so the URL, filters and shared layout state stay in place. Show pending
+feedback while refreshing and keep refresh unavailable during a write that it could interrupt.

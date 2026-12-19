@@ -1,17 +1,12 @@
 "use client";
 
-import {
-  Building2,
-  ClipboardList,
-  HeartPulse,
-  LayoutDashboard,
-  ShieldCheck,
-  Stethoscope,
-  Users,
-} from "lucide-react";
+import { HeartPulse, Hospital, LayoutDashboard, PanelsTopLeft } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
+import type { Membership } from "@/features/auth/types";
+import { availablePanels } from "@/features/hospitals/panels";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   Sidebar,
   SidebarContent,
@@ -21,35 +16,101 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
-const mainNav = [{ href: "/", label: "Dashboard", icon: LayoutDashboard }];
-
-// Panels whose screens are not built yet; shown so the layout is complete, but not clickable.
-const upcomingNav = [
-  { label: "Departments", icon: Building2 },
-  { label: "Staff", icon: Users },
-  { label: "Doctors", icon: Stethoscope },
-  { label: "Roles", icon: ShieldCheck },
-  { label: "Audit log", icon: ClipboardList },
+const mainNav = [
+  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/hospitals", label: "Hospitals", icon: Hospital },
 ];
 
-// `footer` is rendered on the server (it reads the session) and passed in as a ready-made element.
-export function AppSidebar({ footer }: { footer: ReactNode }) {
+export function HospitalNavigation({ memberships }: { memberships: Membership[] }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { setOpenMobile } = useSidebar();
+  const hospitalId = pathname.split("/")[2];
+  const current = hospitalId
+    ? memberships.find(({ hospital }) => String(hospital.id) === hospitalId)
+    : memberships[0];
+  const base = `/hospitals/${current?.hospital.id}`;
+  const navigation = current
+    ? [
+        { href: base, label: "Hospital overview", icon: PanelsTopLeft },
+        ...availablePanels(current).map(({ path, label, icon }) => ({
+          href: `${base}/${path}`,
+          label,
+          icon,
+        })),
+      ]
+    : [];
 
+  function menu(items: typeof mainNav) {
+    return (
+      <SidebarMenu>
+        {items.map(({ href, label, icon: Icon }) => (
+          <SidebarMenuItem key={href}>
+            <SidebarMenuButton
+              isActive={
+                pathname === href || (href.startsWith(base + "/") && pathname.startsWith(href + "/"))
+              }
+              tooltip={label}
+              render={<Link href={href} onClick={() => setOpenMobile(false)} />}
+            >
+              <Icon />
+              <span>{label}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        ))}
+      </SidebarMenu>
+    );
+  }
+
+  return (
+    <>
+      <SidebarGroup>
+        <SidebarGroupLabel>Overview</SidebarGroupLabel>
+        <SidebarGroupContent>{menu(mainNav)}</SidebarGroupContent>
+      </SidebarGroup>
+      {current && (
+        <SidebarGroup className="border-t border-sidebar-border pt-4">
+          <SidebarGroupLabel>Current hospital</SidebarGroupLabel>
+          <NativeSelect
+            aria-label="Current hospital"
+            title={current.hospital.name}
+            className="mb-3 w-full group-data-[collapsible=icon]:hidden [&_select]:border-sidebar-border [&_select]:text-ellipsis [&_svg]:text-sidebar-foreground [&_option]:text-foreground [&_option]:bg-background"
+            value={current.hospital.id}
+            onChange={(event) => {
+              router.push(`/hospitals/${event.target.value}`);
+              setOpenMobile(false);
+            }}
+          >
+            {memberships.map(({ hospital }) => (
+              <option key={hospital.id} value={hospital.id}>
+                {hospital.name} · {hospital.code}
+              </option>
+            ))}
+          </NativeSelect>
+          <SidebarGroupContent>{menu(navigation)}</SidebarGroupContent>
+        </SidebarGroup>
+      )}
+    </>
+  );
+}
+
+// The sidebar and its provider hydrate together, even when the session is still loading.
+export function AppSidebar({ children, footer }: { children: ReactNode; footer: ReactNode }) {
+  const { setOpenMobile } = useSidebar();
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" render={<Link href="/" />}>
+            <SidebarMenuButton size="lg" render={<Link href="/" onClick={() => setOpenMobile(false)} />}>
               <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                <HeartPulse className="size-4" />
+                <HeartPulse className="size-5" />
               </span>
               <span className="grid flex-1 text-left leading-tight">
                 <span className="truncate font-semibold">Hospital</span>
@@ -59,46 +120,7 @@ export function AppSidebar({ footer }: { footer: ReactNode }) {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Overview</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {mainNav.map(({ href, label, icon: Icon }) => (
-                <SidebarMenuItem key={href}>
-                  <SidebarMenuButton
-                    isActive={pathname === href}
-                    tooltip={label}
-                    render={<Link href={href} />}
-                  >
-                    <Icon />
-                    <span>{label}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        <SidebarGroup>
-          <SidebarGroupLabel>Hospital</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {upcomingNav.map(({ label, icon: Icon }) => (
-                <SidebarMenuItem key={label}>
-                  <SidebarMenuButton disabled tooltip={`${label} (coming soon)`}>
-                    <Icon />
-                    <span>{label}</span>
-                  </SidebarMenuButton>
-                  <SidebarMenuBadge className="text-sidebar-foreground/60">Soon</SidebarMenuBadge>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarContent>
-
+      <SidebarContent>{children}</SidebarContent>
       <SidebarFooter>{footer}</SidebarFooter>
       <SidebarRail />
     </Sidebar>

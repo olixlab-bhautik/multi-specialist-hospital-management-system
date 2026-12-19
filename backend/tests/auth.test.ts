@@ -208,3 +208,26 @@ describe("GET /auth/me", () => {
     }
   });
 });
+
+describe("Access session enforcement", () => {
+  it("rejects access from a logged-out session while preserving another login", async () => {
+    const first = await login();
+    const second = await login();
+    await request(app).post(`${AUTH}/logout`).send({ refreshToken: first.body.refreshToken }).expect(204);
+    await request(app).get("/api/v1/permissions").set("Authorization", `Bearer ${first.body.accessToken}`).expect(401);
+    await request(app).get(`${AUTH}/me`).set("Authorization", `Bearer ${second.body.accessToken}`).expect(200);
+  });
+
+  it("logs out the rotated session even if the browser sent its previous cookie", async () => {
+    const first = await login();
+    const rotated = await request(app).post(`${AUTH}/refresh`).send({ refreshToken: first.body.refreshToken }).expect(200);
+    await request(app).post(`${AUTH}/logout`).send({ refreshToken: first.body.refreshToken }).expect(204);
+    await request(app).get(`${AUTH}/me`).set("Authorization", `Bearer ${rotated.body.accessToken}`).expect(401);
+  });
+
+  it("applies account deactivation on global endpoints with no hospital permission middleware", async () => {
+    const { body } = await login();
+    await prisma.user.update({ where: { id: userId }, data: { active: false } });
+    await request(app).get("/api/v1/hospitals").set("Authorization", `Bearer ${body.accessToken}`).expect(401);
+  });
+});

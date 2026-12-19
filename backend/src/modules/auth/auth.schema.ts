@@ -2,8 +2,10 @@ import { z } from "zod";
 
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email()),
-  // No length rules here: a login only compares, and the rules may change after the password was set.
-  password: z.string().min(1).max(200),
+  password: z
+    .string()
+    .min(1)
+    .refine((password) => Buffer.byteLength(password, "utf8") <= 72, "Password is too long"),
 });
 
 export const refreshTokenSchema = z.object({
