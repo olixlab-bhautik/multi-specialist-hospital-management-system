@@ -65,6 +65,8 @@ npm run format:check
 npm run typecheck
 npm test
 ```
+Run from frontend/: `npm ci`, `npm run dev -- -p 3100`, `npm run lint`, `npm run typecheck`, `npm run build`.
+Next.js 16 differs from older versions: read `frontend/node_modules/next/dist/docs/` before frontend code.
 Dev tools (once approved): `npm install -D typescript vitest supertest eslint prettier`
 plus their `@types/*` packages where needed.
 Test success, invalid input, unauthorized access and relevant conflict cases.

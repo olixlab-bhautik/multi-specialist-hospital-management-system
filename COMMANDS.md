@@ -1,6 +1,6 @@
 # Commands Cheat Sheet
 
-Run every command from `backend/` unless noted.
+Run every command from `backend/` unless noted; frontend commands run from `frontend/`.
 
 ```bash
 cd backend
@@ -87,6 +87,24 @@ npm run db:deploy
 | Run one test file | `npx vitest run tests/departments.test.ts` |
 | Run production build | `npm start` |
 | Stop dev server | `Ctrl + C` |
+
+## Frontend (Next.js, port 3100)
+
+Port 3000 is used by another local app, so the frontend runs on 3100. The API must be running too.
+
+```bash
+cd frontend
+cp .env.example .env.local      # API_URL=http://localhost:4100
+npm ci
+npm run dev -- -p 3100          # http://localhost:3100 → /login
+```
+
+| What | Command |
+|---|---|
+| Dev server | `npm run dev -- -p 3100` |
+| Type check (generates route types first) | `npm run typecheck` |
+| Lint | `npm run lint` |
+| Production build / start | `npm run build` then `npm start -- -p 3100` |
 
 ## Status checks
 

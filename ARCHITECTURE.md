@@ -11,7 +11,7 @@
 
 | Layer      | Technology                                              |
 | ---------- | ------------------------------------------------------- |
-| Frontend   | Next.js, TypeScript, Tailwind CSS                       |
+| Frontend   | Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS 4, ESLint |
 | Backend    | Node.js 24 LTS, Express 5, TypeScript 7, tsx (dev)      |
 | Packages   | npm, package.json, package-lock.json                    |
 | Validation | Zod (request bodies, params, query, environment config) |
@@ -46,10 +46,22 @@ flowchart TD
 ```text
 hospital-management/
   frontend/
-    src/app/
-    src/components/
-    src/features/
-    src/lib/
+    src/
+      proxy.ts              # cookie-only redirects: no cookies → /login, expired access → /session/refresh
+      app/
+        layout.tsx          # root HTML shell
+        login/page.tsx      # sign-in page (public)
+        session/refresh/    # Route Handler: rotates tokens, sets cookies, redirects back
+        (app)/              # signed-in area: layout with user menu, pages, error.tsx
+      features/
+        auth/               # login/logout Server Actions, getCurrentUser(), login form, user menu
+      components/           # shared UI pieces (add when a second feature needs them)
+      lib/
+        api.ts              # server-side fetch to the Express API (ApiError on failures)
+        session.ts          # HttpOnly token cookies: save, clear, read
+        session-cookies.ts  # cookie names shared with proxy.ts
+    .env.example            # API_URL (server-only; copy to .env.local)
+    AGENTS.md               # written by Next.js: read node_modules/next/dist/docs before coding
   backend/
     src/
       app.ts                # builds and exports the Express app (used by tests)
@@ -109,6 +121,19 @@ Request flow: routes → controller → service → Prisma → PostgreSQL (MVC w
 - No repository layer; Prisma is only called from services, so one can be added later if needed.
 - Config/lib/middleware: shared configuration, database client, error handling and security.
 - Add folders only when required; avoid premature abstractions.
+
+## Frontend (BFF) auth flow
+
+- The browser only talks to Next.js. Server Actions, Server Components and Route Handlers call the
+  Express API with `API_URL`; no API URL, token or secret is sent to browser JavaScript.
+- Login Server Action → `POST /auth/login` → tokens saved as HttpOnly, SameSite=Lax cookies
+  (`hms_access` expires 30 s before the 15-minute token, `hms_refresh` after 7 days; Secure in production).
+- `proxy.ts` only checks which cookies exist. Expired access cookie + refresh cookie → `/session/refresh`,
+  which calls `POST /auth/refresh`, saves the rotated pair and redirects to the original same-site path.
+  Link prefetches skip the proxy so two of them never spend one refresh token.
+- `getCurrentUser()` (React `cache`) calls `GET /auth/me` once per render; a 401 goes to `/session/refresh`.
+- Logout Server Action → `POST /auth/logout`, then deletes both cookies. The API still checks every permission.
+- With Cache Components on, components that read cookies sit inside `<Suspense>`; the rest is prerendered.
 
 ## Deployment
 

@@ -18,6 +18,8 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 | Error classes + JSON error handler                         | ✅     | 400 bad JSON, 404, 409, 422, 500; unknown routes → JSON 404 |
 | Test tooling (Vitest + Supertest, separate `hospital_test` DB) | ✅ | `npm test`; tables truncated before each test |
 | Lint / format (ESLint, Prettier) | ⬜ | ask first |
+| Frontend: Next.js 16 + Tailwind 4 in `frontend/` | ✅ | `chore/web-setup`; API_URL server-only; port 3100 |
+| Frontend: login, logout, token refresh (BFF cookies) | ✅ | `feat/web-auth`; tested in the browser |
 
 ---
 
@@ -135,3 +137,9 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
   their doctor profile. `npm test`: 162/162 passing (+24 doctor).
 - Audit on `feat/audit-events`: staff, role and doctor writes record an `audit_events` row in the same
   transaction; GET /hospitals/:id/audit-events (audit:read). `npm test`: 168/168 passing (+6 audit).
+- Frontend setup on `chore/web-setup`: create-next-app 16.5.3 (TypeScript, App Router, Tailwind 4, ESLint,
+  Cache Components). Scaffold pages and images removed; `src/lib/api.ts` server-side API client.
+- Login on `feat/web-auth`: Server Actions for login/logout, HttpOnly cookies, `proxy.ts` redirects,
+  `/session/refresh` Route Handler, signed-in home page listing hospitals, roles and permissions.
+  Checked in the browser: wrong password error, sign-in, dashboard, logout; refresh rotation and reuse with curl.
+  `npm run lint`, `npm run typecheck` and `npm run build` pass. No automated frontend tests yet.

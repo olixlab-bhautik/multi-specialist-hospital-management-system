@@ -38,7 +38,7 @@ feat/web-department-panel
 - Panel 3, Staff & Access: `feat/rbac-seed-roles`, `feat/role-crud`, `feat/staff-crud`, `feat/auth-login`,
   `feat/auth-rbac-middleware` → `v0.3.0`
 - Panel 4, Doctor: `feat/doctor-crud` (profile + departments), `feat/audit-events` → `v0.4.0`
-- Frontend panels (later): `feat/web-<panel>-panel`, following the same rules.
+- Frontend: `chore/web-setup`, `feat/web-auth`, then `feat/web-<panel>-panel`, following the same rules.
 
 ## Commits
 
