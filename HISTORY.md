@@ -33,7 +33,7 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 | Hospital: service                                 | ✅     | unique code → 409, missing → 404, delete = deactivate             |
 | Hospital: controller + routes `/api/v1/hospitals` | ✅     | list (page, pageSize, search, active), get, create, patch, delete |
 | Hospital: tests | ✅ | 21 Vitest tests |
-| Frontend                                          | ⬜     | After backend panels                                              |
+| Frontend | ✅ | Hospital directory, overview, switching, create, edit and status changes |
 
 ## Panel 2 — Department
 
@@ -44,20 +44,20 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 | Service                              | ✅     | name (case-insensitive) + code unique per hospital; hospital must be active to create or reactivate |
 | Controller + routes: `/api/v1/hospitals/:hospitalId/departments` | ✅ | list (search, active, pages), get, create, patch, delete = deactivate |
 | Tests                                | ✅     | 23 Vitest tests incl. cross-hospital isolation                   |
-| Frontend                             | ⬜     |                                                                  |
+| Frontend | ✅ | Search, filters, details, create, edit and status changes |
 
 ## Panel 3 — Staff & Access
 
 | Layer                                                                                                                           | Status | Notes                                                        |
 | ------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------ |
 | Tables: `users`, `memberships`, `roles`, `permissions`, `role_permissions`, `membership_roles`, `refresh_sessions`, `employees` | ✅     | custom roles per hospital; employee department FK scoped by hospital |
-| Seed default permissions + roles | ✅ | 11 permissions in code; 5 default roles copied per hospital in a transaction; 8 tests |
+| Seed default permissions + roles | ✅ | 13 permissions in code; 5 default roles copied per hospital in a transaction; 8 tests |
 | Auth (login, refresh, logout, me)                                                                                               | ✅     | JWT access 15 min + rotated refresh 7 days; `db:create-admin`; 15 tests |
 | RBAC middleware | ✅ | `requireAuth` + `requirePermission` on every route; creator of a hospital becomes its admin; 8 tests |
 | Controller + routes: `/roles`, `/permissions` | ✅ | role CRUD + PUT permissions; system role protected; 28 tests |
-| Controller + routes: `/staff` | ✅ | staff CRUD + PUT roles; optional login (bcrypt hash) in one transaction; last admin protected; 35 tests |
+| Controller + routes: `/staff` | ✅ | staff CRUD + PUT roles; automatic codes and optional login in one transaction; last admin protected |
 | Tests | ✅ | every existing test now sends a token (`tests/helpers/auth.ts`) |
-| Frontend                                                                                                                        | ⬜     |                                                              |
+| Frontend | ✅ | Staff, automatic codes, optional login with password visibility, assigned roles and permissions |
 
 ## Panel 4 — Doctor
 
@@ -68,7 +68,15 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 | Service                                 | ✅     | staff must be active; one profile per staff; registration unique per hospital |
 | Controller + routes: `/doctors`         | ✅     | CRUD + PUT `/doctors/:id/departments` (one primary)   |
 | Tests                                   | ✅     | 24 Vitest tests                                       |
-| Frontend                                | ⬜     |                                                       |
+| Frontend | ✅ | Doctor profiles, decimal fees and primary department assignment |
+
+## Panel 5 — Patient registration
+
+| Layer | Status | Notes |
+|---|---|---|
+| Database and API | ✅ | Per-hospital patient numbers, registration and edit attribution, search, date and registrar filters |
+| Frontend | ✅ | Patient list, registration form, detail page, and edit form |
+| Audit | ✅ | Registration and edit events contain identifiers and changed field names |
 
 ## Shared
 
@@ -76,6 +84,9 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
 | ------------------------------ | ------ | ----- |
 | Table: `audit_events`          | ✅     |       |
 | Audit write helper in services | ✅     | `recordAudit(tx, …)` on staff, role and doctor writes; GET `/audit-events`; 6 tests |
+| Frontend audit log | ✅ | Read-only history, four filters and event details |
+| Shared panel UI | ✅ | Permission-aware navigation, filters, pagination, dialogs and API health |
+| Frontend tests | ✅ | Node test runner for API requests and URL filters |
 
 ---
 
@@ -149,3 +160,26 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started
   split-screen login, collapsible dark-green sidebar with user menu, dashboard stat cards and permission groups.
   `use-mobile.ts` rewritten with `useSyncExternalStore` to pass the React hooks lint rule.
   Checked in the browser: login, dashboard, user menu, sidebar collapse, logout, wrong-password error.
+- Connected the existing Express endpoints to the signed-in web panels on
+  `feat/web-hospital-panels`. Added the hospital directory and overview, departments, staff,
+  roles, doctors and read-only audit log. Server Actions handle writes and refresh the UI.
+- Added seven frontend tests for filter parsing and API requests. Frontend lint, typecheck,
+  tests and production build passed. Backend typecheck and all 168 integration tests passed.
+- Checked the panels in Chromium against a separate Express instance using synthetic data in
+  `hospital_test`. Covered create, view, edit, deactivate, reactivate, role and department
+  assignments, validation, conflicts, pagination, audit filters, session refresh, restricted
+  access, switching hospitals and mobile navigation.
+- Added patient registration, search, filters, and server-recorded creator and editor details.
+  Added scoped patient permissions and applied the additive migration to the local development
+  database. New default receptionists can register patients and existing roles can be updated
+  through the Roles panel.
+- Reviewed authentication and authorization. Bound access tokens to live sessions, hardened
+  refresh and logout, limited delegated permissions, and added audit and request checks.
+- Patched Prisma's transitive `effect` dependency within the existing major version.
+  npm audit reported zero known vulnerabilities for both lockfiles after the patch.
+- Verified the patient workflow in Chromium against synthetic data, including validation,
+  pending submission, editing, search, registrar filtering, session refresh and access denial.
+- Made staff codes automatic in the create dialog and added the show/hide password button
+  for optional staff logins. Existing employee records retain their codes.
+- Added a shared Reload page control for signed-in routes and sign-in. It refreshes the active
+  route and preserves the browser document, filters and sidebar state.

@@ -8,10 +8,10 @@ cd backend
 
 ## Requirements
 
-| Tool | Check |
-|---|---|
-| Node.js 24 | `node -v` |
-| npm 11 | `npm -v` |
+| Tool             | Check                      |
+| ---------------- | -------------------------- |
+| Node.js 24       | `node -v`                |
+| npm 11           | `npm -v`                 |
 | Docker + Compose | `docker compose version` |
 
 ## First-time setup
@@ -30,22 +30,22 @@ ADMIN_EMAIL=admin@example.test ADMIN_PASSWORD='change-me-please' ADMIN_NAME='Fir
 
 ## Database (PostgreSQL 17 in Docker, port 5433)
 
-| What | Command |
-|---|---|
-| Start DB (waits until healthy) | `npm run db:up` |
-| Stop DB (data is kept) | `npm run db:down` |
-| Is the container running? | `docker compose ps` |
-| DB container logs | `docker compose logs -f db` |
-| Migration status | `npm run db:status` |
-| Create + apply migration after editing `schema.prisma` | `npm run db:migrate -- --name <what_changed>` |
-| Create migration without applying (to hand-edit SQL) | `npm run db:migrate -- --create-only --name <what_changed>` |
-| Apply pending migrations (no new ones; deploy-style) | `npm run db:deploy` |
-| Seed permissions + default roles (idempotent) | `npm run db:seed` |
-| Create first admin login (+ hospital) | `ADMIN_EMAIL=… ADMIN_PASSWORD=… ADMIN_NAME=… HOSPITAL_CODE=… npm run db:create-admin` |
-| Regenerate Prisma Client (after `schema.prisma` changes or fresh clone) | `npm run db:generate` |
-| Validate `schema.prisma` | `npx prisma validate` |
-| Format `schema.prisma` | `npx prisma format` |
-| Browse tables in a web UI | `npx prisma studio` |
+| What                                                                      | Command                                                                                     |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Start DB (waits until healthy)                                            | `npm run db:up`                                                                           |
+| Stop DB (data is kept)                                                    | `npm run db:down`                                                                         |
+| Is the container running?                                                 | `docker compose ps`                                                                       |
+| DB container logs                                                         | `docker compose logs -f db`                                                               |
+| Migration status                                                          | `npm run db:status`                                                                       |
+| Create + apply migration after editing `schema.prisma`                  | `npm run db:migrate -- --name <what_changed>`                                             |
+| Create migration without applying (to hand-edit SQL)                      | `npm run db:migrate -- --create-only --name <what_changed>`                               |
+| Apply pending migrations (no new ones; deploy-style)                      | `npm run db:deploy`                                                                       |
+| Seed permissions + default roles (idempotent)                             | `npm run db:seed`                                                                         |
+| Create first admin login (+ hospital)                                     | `ADMIN_EMAIL=… ADMIN_PASSWORD=… ADMIN_NAME=… HOSPITAL_CODE=… npm run db:create-admin` |
+| Regenerate Prisma Client (after `schema.prisma` changes or fresh clone) | `npm run db:generate`                                                                     |
+| Validate `schema.prisma`                                                | `npx prisma validate`                                                                     |
+| Format `schema.prisma`                                                  | `npx prisma format`                                                                       |
+| Browse tables in a web UI                                                 | `npx prisma studio`                                                                       |
 
 ### SQL shell (psql inside the container)
 
@@ -55,11 +55,11 @@ docker exec -it hospital-db-1 psql -U hospital -d hospital_dev
 
 Useful psql commands:
 
-| What | Command |
-|---|---|
-| List tables | `\dt` |
+| What             | Command            |
+| ---------------- | ------------------ |
+| List tables      | `\dt`            |
 | Describe a table | `\d departments` |
-| Quit | `\q` |
+| Quit             | `\q`             |
 
 One-off query without opening the shell:
 
@@ -77,16 +77,16 @@ npm run db:deploy
 
 ## Backend API (Express, port 4100)
 
-| What | Command |
-|---|---|
-| Dev server (auto-restart on save) | `npm run dev` |
-| Type check | `npm run typecheck` |
-| Production build → `dist/` | `npm run build` |
-| Run all tests once (uses `hospital_test` DB) | `npm test` |
-| Tests in watch mode | `npm run test:watch` |
-| Run one test file | `npx vitest run tests/departments.test.ts` |
-| Run production build | `npm start` |
-| Stop dev server | `Ctrl + C` |
+| What                                           | Command                                      |
+| ---------------------------------------------- | -------------------------------------------- |
+| Dev server (auto-restart on save)              | `npm run dev`                              |
+| Type check                                     | `npm run typecheck`                        |
+| Production build → `dist/`                  | `npm run build`                            |
+| Run all tests once (uses `hospital_test` DB) | `npm test`                                 |
+| Tests in watch mode                            | `npm run test:watch`                       |
+| Run one test file                              | `npx vitest run tests/departments.test.ts` |
+| Run production build                           | `npm start`                                |
+| Stop dev server                                | `Ctrl + C`                                 |
 
 ## Frontend (Next.js, port 3100)
 
@@ -99,12 +99,35 @@ npm ci
 npm run dev -- -p 3100          # http://localhost:3100 → /login
 ```
 
-| What | Command |
-|---|---|
-| Dev server | `npm run dev -- -p 3100` |
-| Type check (generates route types first) | `npm run typecheck` |
-| Lint | `npm run lint` |
-| Production build / start | `npm run build` then `npm start -- -p 3100` |
+| What                                     | Command                                         |
+| ---------------------------------------- | ----------------------------------------------- |
+| Dev server                               | `npm run dev -- -p 3100`                      |
+| Type check (generates route types first) | `npm run typecheck`                           |
+| Lint                                     | `npm run lint`                                |
+| Production build / start                 | `npm run build` then `npm start -- -p 3100` |
+
+### Try patient registration
+
+1. From `backend/`, run `npm run db:deploy` and `npm run db:generate`. Restart the API if it
+   is already running.
+2. Sign in as a hospital admin and open **Patients**. For a receptionist in an existing
+   hospital, add both patient permissions in **Roles** first.
+3. Register a synthetic patient. The app opens the profile and shows the patient number,
+   registrar and registration time. Edit the phone and check that the original registrar
+   stays the same.
+4. Return to **Patients** and search by number, name or phone. Try **Registered by** and the
+   date filters. Use the separate `hospital_test` database for automated tests.
+
+The same flow can be checked against the versioned API. Set `AUTH` from the login example
+below and replace the sample hospital ID with the one you can access.
+
+```bash
+P=http://localhost:4100/api/v1/hospitals/1/patients
+curl -sS "$P" -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"fullName":"Mira Example","dateOfBirth":"1999-05-20","phone":"+91 555 123 4567"}'
+curl -sS --get "$P" -H "$AUTH" --data-urlencode 'search=Mira'
+curl -sS "$P/registrars" -H "$AUTH"
+```
 
 ## Status checks
 
@@ -117,12 +140,12 @@ ss -ltn | grep -E ':4100|:5433'            # are the ports listening?
 
 ## Troubleshooting
 
-| Problem | Fix |
-|---|---|
-| `EADDRINUSE ... 4100` | Port busy: find it with `ss -ltnp \| grep :4100`, or change `PORT` in `.env` |
-| `Can't reach database server at localhost:5433` | DB not running: `npm run db:up` |
-| `Environment variable not found: DATABASE_URL` | Missing `backend/.env`: copy from `.env.example` |
-| Prisma says "update available" (8.0 RC) | Ignore; project is pinned to Prisma 7.10.1 |
+| Problem                                           | Fix                                                                               |
+| ------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `EADDRINUSE ... 4100`                           | Port busy: find it with `ss -ltnp \| grep :4100`, or change `PORT` in `.env` |
+| `Can't reach database server at localhost:5433` | DB not running: `npm run db:up`                                                 |
+| `Environment variable not found: DATABASE_URL`  | Missing `backend/.env`: copy from `.env.example`                              |
+| Prisma says "update available" (8.0 RC)           | Ignore; project is pinned to Prisma 7.10.1                                        |
 
 ## API quick test (auth, hospitals, departments, roles, staff, doctors, audit)
 
@@ -171,11 +194,12 @@ curl -s -H "$AUTH" -X DELETE $R/6        # deactivates (409 for hospital_admin)
 
 ```bash
 # Ids below are examples: take real ones from GET /departments and GET /roles (hospital_admin).
+# Staff codes are generated when employeeCode is omitted.
 S=http://localhost:4100/api/v1/hospitals/1/staff
 curl -s -H "$AUTH" -X POST $S -H 'content-type: application/json' \
-  -d '{"fullName":"Asha Patel","employeeCode":"EMP-001","designation":"Staff Nurse","joinedOn":"2026-01-15","departmentId":1}'
+  -d '{"fullName":"Asha Patel","designation":"Staff Nurse","joinedOn":"2026-01-15","departmentId":1}'
 curl -s -H "$AUTH" -X POST $S -H 'content-type: application/json' \
-  -d '{"fullName":"Ravi Shah","employeeCode":"EMP-002","designation":"Admin","joinedOn":"2026-01-15",
+  -d '{"fullName":"Ravi Shah","designation":"Admin","joinedOn":"2026-01-15",
        "login":{"email":"ravi@example.test","password":"synthetic-pass-1"},"roleIds":[1]}'
 curl -s -H "$AUTH" "$S?search=asha&active=true"
 curl -s -H "$AUTH" -X PATCH $S/1 -H 'content-type: application/json' -d '{"designation":"Senior Nurse"}'
